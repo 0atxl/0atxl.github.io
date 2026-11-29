@@ -3,7 +3,7 @@ import {
   matchFastPath,
   normalizeCacheKey,
   starterPrompts
-} from './chat-api/lib/knowledge.js?v=8';
+} from './chat-api/lib/knowledge.js?v=9';
 
 const launcher = document.querySelector('#portfolio-chat-launcher');
 const panel = document.querySelector('#portfolio-chat');
@@ -17,21 +17,22 @@ const status = document.querySelector('#portfolio-chat-status');
 const phoneLayout = matchMedia('(max-width: 820px), (max-height: 520px) and (pointer: coarse)');
 const visualViewport = window.visualViewport;
 
-const CACHE_PREFIX = 'atulk-chat:v7:';
+const CACHE_PREFIX = 'atulk-chat:v8:';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const INTRO_TEXT = 'Ask about a project, my background, or how to reach me.';
 const DEFAULT_PLACEHOLDER = 'Ask a question...';
 const DEFAULT_MAX_LENGTH = 400;
-const YES_REPLY = /^(y|yes|yeah|yep|yup|sure|ok|okay|please|yes please|sure thing|go ahead|let'?s do it|do it|send a message|message him|message atul|i(?:'d| would) like to)\b/i;
-const NO_REPLY = /^(n|no|nah|nope|no thanks|not now|never\s*mind|cancel)\b/i;
-const CANCEL_REPLY = /^(cancel|stop|never\s*mind|exit|quit)$/i;
+const YES_REPLY = /^(?:(?:y|yes|yeah|yep|yup)(?:,?\s+(?:please|sure|ok|okay|go ahead))?|sure(?:\s+thing)?|ok|okay|please|go ahead|let'?s do it|do it|send a message|message him|message atul|i(?:'d| would) like to)[.!,\s]*$/i;
+const SEND_CONFIRM_REPLY = /^(?:send|send it|send message|confirm)[.!,\s]*$/i;
+const NO_REPLY = /^(?:n|no|nah|nope|no thanks|not now|never\s*mind|cancel)[.!,\s]*$/i;
+const CANCEL_REPLY = /^(?:cancel|stop|never\s*mind|exit|quit)[.!,\s]*$/i;
 const history = [];
 let chatOpen = false;
 let restingHeight = 0;
 let restingWidth = 0;
 let suggestionsEl = null;
 let activeInlineActionsEl = null;
-const messageFlow = { step: null, message: '' };
+const messageFlow = { step: null, message: '', sender: '', fromDraft: false };
 
 function isScrolledNearEnd() {
   return log.scrollHeight - log.scrollTop - log.clientHeight < 24;
@@ -333,6 +334,8 @@ function clearInlineActions() {
 function resetMessageFlow() {
   messageFlow.step = null;
   messageFlow.message = '';
+  messageFlow.sender = '';
+  messageFlow.fromDraft = false;
   questionInput.placeholder = DEFAULT_PLACEHOLDER;
   questionInput.maxLength = DEFAULT_MAX_LENGTH;
   clearInlineActions();
@@ -368,25 +371,77 @@ function replyLocal(paragraphs, sources = []) {
   return box;
 }
 
-function enterMessageStep({ promptBot = true } = {}) {
+function cancelMessageFlow({ echo = false } = {}) {
+  if (echo) showQuestion('Cancel');
+  resetMessageFlow();
+  replyLocal(['Message cancelled. Ask me anything else about Atul.']);
+}
+
+function enterMessageStep({ promptBot = true, initialMessage = '', preserveSender = false } = {}) {
   messageFlow.step = 'message';
   messageFlow.message = '';
+  if (!preserveSender) messageFlow.sender = '';
+  messageFlow.fromDraft = false;
   questionInput.placeholder = 'Type your message for Atul...';
   questionInput.maxLength = 1000;
+  if (initialMessage) {
+    questionInput.value = initialMessage;
+  }
   if (promptBot) {
-    replyLocal(['Sure — what would you like to send Atul? (Type cancel anytime to stop.)']);
+    replyLocal([
+      initialMessage
+        ? 'Edit the draft below and press Send when ready.'
+        : 'Sure — what would you like to send Atul? (Type cancel anytime to stop.)'
+    ]);
+  }
+  appendInlineActions([{ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }]);
+  questionInput.focus({ preventScroll: true });
+}
+
+function enterNameStep({ promptBot = false, fromDraft = false } = {}) {
+  messageFlow.step = 'name';
+  messageFlow.fromDraft = fromDraft;
+  questionInput.placeholder = 'Your name (and optional email / @handle)...';
+  questionInput.maxLength = 160;
+  if (promptBot) {
+    replyLocal(['Got it. Who’s sending this? Share your name (and your email or handle if you’d like Atul to reply).']);
+  }
+  const actions = [];
+  if (fromDraft) {
+    actions.push({
+      label: 'Edit draft',
+      onClick: () => enterMessageStep({ promptBot: true, initialMessage: messageFlow.message })
+    });
+  }
+  actions.push({ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) });
+  appendInlineActions(actions);
+  questionInput.focus({ preventScroll: true });
+}
+
+function enterConfirmStep({ promptBot = false } = {}) {
+  messageFlow.step = 'confirm';
+  messageFlow.fromDraft = true;
+  questionInput.placeholder = 'Send, edit, or ask something else...';
+  questionInput.maxLength = DEFAULT_MAX_LENGTH;
+  if (promptBot) {
+    replyLocal([`Ready to send to Atul as ${messageFlow.sender}.`]);
   }
   appendInlineActions([
     {
-      label: 'Cancel',
+      label: 'Send message',
       onClick: () => {
-        showQuestion('Cancel');
-        resetMessageFlow();
-        replyLocal(['Message cancelled. Ask me anything else about Atul.']);
+        const sender = messageFlow.sender;
+        showQuestion('Send message');
+        clearInlineActions();
+        sendDirectMessage(sender);
       }
-    }
+    },
+    {
+      label: 'Edit draft',
+      onClick: () => enterMessageStep({ promptBot: true, initialMessage: messageFlow.message, preserveSender: true })
+    },
+    { label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }
   ]);
-  questionInput.focus({ preventScroll: true });
 }
 
 function getMessageEndpoint() {
@@ -466,7 +521,29 @@ async function handleMessageFlowInput(rawInput) {
       replyLocal(['No problem — let me know if you want to ask anything else about Atul.']);
       return true;
     }
-    // User asked something else instead of answering yes/no — exit offer cleanly and continue normal chat.
+    // User asked or requested something else — exit offer cleanly and continue normal chat.
+    resetMessageFlow();
+    return false;
+  }
+
+  if (messageFlow.step === 'confirm') {
+    clearInlineActions();
+    if (YES_REPLY.test(text) || SEND_CONFIRM_REPLY.test(text)) {
+      const sender = messageFlow.sender;
+      showQuestion(text);
+      questionInput.value = '';
+      showStatus();
+      await sendDirectMessage(sender);
+      return true;
+    }
+    if (NO_REPLY.test(text) || CANCEL_REPLY.test(text)) {
+      showQuestion(text);
+      questionInput.value = '';
+      showStatus();
+      cancelMessageFlow();
+      return true;
+    }
+    // User wants to ask/say something else instead of confirming the draft.
     resetMessageFlow();
     return false;
   }
@@ -478,31 +555,21 @@ async function handleMessageFlowInput(rawInput) {
     showStatus();
 
     if (CANCEL_REPLY.test(text)) {
-      resetMessageFlow();
-      replyLocal(['Message cancelled. Ask me anything else about Atul.']);
+      cancelMessageFlow();
       return true;
     }
     if (text.length < 2) {
       replyLocal(['Could you write a bit more for your message? (Or type cancel to stop.)']);
+      appendInlineActions([{ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }]);
       return true;
     }
 
     messageFlow.message = text;
-    messageFlow.step = 'name';
-    questionInput.placeholder = 'Your name (and optional email / @handle)...';
-    questionInput.maxLength = 160;
-    replyLocal(['Got it. Who’s sending this? Share your name (and your email or handle if you’d like Atul to reply).']);
-    appendInlineActions([
-      {
-        label: 'Cancel',
-        onClick: () => {
-          showQuestion('Cancel');
-          resetMessageFlow();
-          replyLocal(['Message cancelled. Ask me anything else about Atul.']);
-        }
-      }
-    ]);
-    questionInput.focus({ preventScroll: true });
+    if (messageFlow.sender) {
+      enterConfirmStep({ promptBot: true });
+    } else {
+      enterNameStep({ promptBot: true });
+    }
     return true;
   }
 
@@ -512,9 +579,8 @@ async function handleMessageFlowInput(rawInput) {
     questionInput.value = '';
     showStatus();
 
-    if (CANCEL_REPLY.test(text)) {
-      resetMessageFlow();
-      replyLocal(['Message cancelled. Ask me anything else about Atul.']);
+    if (CANCEL_REPLY.test(text) || (messageFlow.fromDraft && NO_REPLY.test(text))) {
+      cancelMessageFlow();
       return true;
     }
 
@@ -526,6 +592,18 @@ async function handleMessageFlowInput(rawInput) {
 }
 
 function handleAnswerAction(answer) {
+  if (answer?.draft) {
+    messageFlow.message = answer.draft;
+    if (answer.sender) {
+      messageFlow.sender = answer.sender;
+      enterConfirmStep();
+    } else {
+      messageFlow.sender = '';
+      enterNameStep({ fromDraft: true });
+    }
+    return;
+  }
+
   if (answer?.action === 'offer_message') {
     messageFlow.step = 'offer';
     appendInlineActions([
@@ -604,6 +682,7 @@ async function askQuestion(rawQuestion) {
     const box = createAnswerContainer();
     renderFinalAnswer(box, cached);
     recordTurn(question, cached);
+    handleAnswerAction(cached);
     return;
   }
 
@@ -626,7 +705,7 @@ async function askQuestion(rawQuestion) {
     });
     renderFinalAnswer(box, answer);
     recordTurn(question, answer);
-    if (answer.action) {
+    if (answer.draft || answer.action) {
       handleAnswerAction(answer);
     } else if (Array.isArray(answer.sourceIds) && answer.sourceIds.includes('contact')) {
       messageFlow.step = 'offer';
@@ -641,7 +720,7 @@ async function askQuestion(rawQuestion) {
         }
       ]);
     }
-    if (cacheKey && answer.mode === 'ai') {
+    if (cacheKey && answer.mode === 'ai' && !answer.draft) {
       writeClientCache(cacheKey, {
         paragraphs: answer.paragraphs,
         sources: answer.sources,
@@ -658,6 +737,7 @@ async function askQuestion(rawQuestion) {
       const fallback = buildFallbackAnswer(question, history);
       renderFinalAnswer(box, fallback);
       recordTurn(question, fallback);
+      handleAnswerAction(fallback);
       showStatus(fallback.notice || 'Showing curated portfolio notes right now.');
     }
   } finally {

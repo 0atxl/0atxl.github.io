@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildFallbackAnswer,
+  citationsByIds,
   matchFastPath,
   normalizeCacheKey,
   retrieveDocuments
@@ -467,4 +468,68 @@ test('message API: delivers formatted message to Telegram, enforces CORS, honeyp
 
   // Formatter strips null bytes cleanly.
   assert.ok(formatTelegramMessage({ sender: 'Sam\0', message: 'Hi\0 there', origin: 'https://atulk.me' }).includes('From: Sam'));
+});
+
+test('knowledge: self-site atulk.me links are omitted from citations while external links remain', () => {
+  assert.deepEqual(citationsByIds(['about', 'stack', 'ethos', 'projects']), []);
+
+  const about = matchFastPath('Who is Atul?');
+  assert.equal(about?.mode, 'fast');
+  assert.deepEqual(about?.sources, []);
+  assert.deepEqual(about?.sourceIds, ['about']);
+
+  const projects = matchFastPath('What projects has Atul built?');
+  assert.deepEqual(projects?.sources, []);
+
+  // External links (projects, GitHub repos, contact, profiles) still appear.
+  assert.ok(citationsByIds(['0xbin']).some((s) => s.url === 'https://0xbin.app/'));
+  assert.ok(citationsByIds(['contact']).some((s) => s.url === 'mailto:hello@atulk.me'));
+  assert.ok(citationsByIds(['profiles']).some((s) => s.url === 'https://codeforces.com/profile/0atxl'));
+
+  // Topic-bearing message requests go to AI drafting instead of generic fast-path.
+  assert.equal(matchFastPath('message atul about this'), null);
+  assert.equal(matchFastPath('tell atul I want to collaborate on TrialSync'), null);
+});
+
+test('providers & handler: strips [[DRAFT]] and [[SENDER]] markers and forwards draft without caching', async () => {
+  const full = 'I drafted a quick note to Atul about TrialSync. Who should I say is asking?\n[[SOURCES: trialsync]]\n[[DRAFT: "Hey Atul, I saw TrialSync and would love to collaborate."]]\n[[SENDER: Riya (riya@example.com)]]';
+  const deltas = [];
+  const filter = createSourceMarkerFilter((d) => deltas.push(d));
+  for (const ch of full) {
+    filter.push(ch);
+  }
+  const res = filter.flush();
+
+  assert.equal(deltas.join(''), 'I drafted a quick note to Atul about TrialSync. Who should I say is asking?');
+  assert.deepEqual(res.sourceIds, ['trialsync']);
+  assert.equal(res.draft, 'Hey Atul, I saw TrialSync and would love to collaborate.');
+  assert.equal(res.sender, 'Riya (riya@example.com)');
+
+  const store = createMemoryStore();
+  let calls = 0;
+  const generateAnswer = async () => {
+    calls++;
+    return {
+      paragraphs: ['I drafted a note for Atul about TrialSync. Who should I say is asking?'],
+      sourceIds: ['trialsync'],
+      draft: 'Hey Atul, I wanted to ask about TrialSync.'
+    };
+  };
+
+  const r1 = await handleChat(
+    makeRequest({ question: 'message atul about TrialSync' }),
+    { generateAnswer, store }
+  );
+  const j1 = await r1.json();
+  assert.equal(j1.draft, 'Hey Atul, I wanted to ask about TrialSync.');
+  assert.equal(j1.mode, 'ai');
+
+  // Drafted replies are not cached across repeat calls.
+  const r2 = await handleChat(
+    makeRequest({ question: 'message atul about TrialSync' }),
+    { generateAnswer, store }
+  );
+  const j2 = await r2.json();
+  assert.equal(j2.mode, 'ai');
+  assert.equal(calls, 2);
 });

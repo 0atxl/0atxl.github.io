@@ -225,9 +225,11 @@ export async function handleChat(
         paragraphs: result.paragraphs,
         sources: citationsByIds(result.sourceIds),
         sourceIds: result.sourceIds,
+        ...(result.draft ? { draft: result.draft } : {}),
+        ...(result.sender ? { sender: result.sender } : {}),
         mode: 'ai'
       };
-      if (cacheKey) store.setCached(cacheKey, payload);
+      if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
       return json(payload);
     } catch (error) {
       logger.error?.('Portfolio chat generation failed; falling back to curated notes', {
@@ -270,9 +272,11 @@ export async function handleChat(
           paragraphs: result.paragraphs,
           sources: citationsByIds(result.sourceIds),
           sourceIds: result.sourceIds,
+          ...(result.draft ? { draft: result.draft } : {}),
+          ...(result.sender ? { sender: result.sender } : {}),
           mode: 'ai'
         };
-        if (cacheKey) store.setCached(cacheKey, payload);
+        if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
         send('done', payload);
       } catch (error) {
         logger.error?.('Portfolio chat stream failed; falling back to curated notes', {

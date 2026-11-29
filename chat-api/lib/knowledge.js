@@ -486,11 +486,23 @@ export function matchFastPath(question, history = []) {
   return null;
 }
 
+const SELF_SITE_HOSTS = new Set(['atulk.me', 'www.atulk.me']);
+
+function isSelfSiteUrl(rawUrl) {
+  try {
+    return SELF_SITE_HOSTS.has(new URL(rawUrl).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 export function citationsFor(documents) {
-  const links = documents.flatMap(({ title, url, repo, links }) => links ?? [
-    { title, url },
-    ...(repo ? [{ title: `${title} GitHub`, url: repo }] : [])
-  ]);
+  const links = documents
+    .flatMap(({ title, url, repo, links }) => links ?? [
+      ...(url ? [{ title, url }] : []),
+      ...(repo ? [{ title: `${title} GitHub`, url: repo }] : [])
+    ])
+    .filter((link) => link?.url && !isSelfSiteUrl(link.url));
   return [...new Map(links.map((link) => [link.url, link])).values()].slice(0, 6);
 }
 
