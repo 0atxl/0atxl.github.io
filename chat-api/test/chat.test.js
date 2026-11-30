@@ -8,14 +8,18 @@ import {
   retrieveDocuments
 } from '../lib/knowledge.js';
 import {
+  buildGuardChain,
+  buildPromptMessages,
+  classifyQuestion,
   createSourceMarkerFilter,
   executeRepoTool,
   generateWithFailover,
+  parseGuardDecision,
   reasoningEffortFor,
   resolveAzureChatUrl,
   sanitizeRepoPath
 } from '../lib/providers.js';
-import { createMemoryStore, handleChat } from '../lib/handler.js';
+import { createMemoryStore, handleChat, OFF_TOPIC_REFUSAL } from '../lib/handler.js';
 import { formatTelegramMessage, handleMessage } from '../lib/message.js';
 
 function sseResponse(events, status = 200) {
@@ -532,4 +536,158 @@ test('providers & handler: strips [[DRAFT]] and [[SENDER]] markers and forwards 
   const j2 = await r2.json();
   assert.equal(j2.mode, 'ai');
   assert.equal(calls, 2);
+});
+
+test('guard: parseGuardDecision, buildGuardChain, and classifyQuestion handle block/partial/failover', async () => {
+  assert.deepEqual(parseGuardDecision('{"decision":"allow"}'), { decision: 'allow' });
+  assert.deepEqual(parseGuardDecision('```json\n{"decision":"block"}\n```'), { decision: 'block' });
+  assert.deepEqual(
+    parseGuardDecision('{"decision":"partial","cleanQuestion":"Tell me about Atul"}'),
+    { decision: 'partial', cleanQuestion: 'Tell me about Atul' }
+  );
+  assert.deepEqual(parseGuardDecision('{"decision":"partial","cleanQuestion":""}'), { decision: 'block' });
+  assert.equal(parseGuardDecision('not json'), null);
+
+  // Pattern B prompt wraps untrusted input in <visitor_question>.
+  const promptMsgs = buildPromptMessages({ question: 'test input', notes: [] });
+  assert.ok(promptMsgs.at(-1).content.includes('<visitor_question>\ntest input\n</visitor_question>'));
+
+  // Optional AZURE_GUARD_DEPLOYMENT is placed first without duplicating deployments.
+  const guardChain = buildGuardChain({
+    AZURE_OPENAI_ENDPOINT: 'https://secbrainwillow.openai.azure.com',
+    AZURE_OPENAI_API_KEY: 'az-key',
+    AZURE_OPENAI_DEPLOYMENT: 'gpt-6-luna',
+    AZURE_GUARD_DEPLOYMENT: 'gpt-5-nano',
+    GOOGLE_GENERATIVE_AI_API_KEY: 'gem-key'
+  });
+  assert.equal(guardChain[0].deployment, 'gpt-5-nano');
+  assert.equal(guardChain[1].deployment, 'gpt-6-luna');
+  assert.equal(guardChain[2].provider, 'gemini');
+
+  // Azure guard returns block cleanly without tools and stream=false.
+  const azureBodies = [];
+  const blockRes = await classifyQuestion({
+    question: 'who is mira murati',
+    env: {
+      AZURE_OPENAI_ENDPOINT: 'https://secbrainwillow.openai.azure.com',
+      AZURE_OPENAI_API_KEY: 'az-key',
+      AZURE_OPENAI_DEPLOYMENT: 'gpt-6-luna'
+    },
+    fetchImpl: async (_url, init) => {
+      azureBodies.push(JSON.parse(init.body));
+      return Response.json({ choices: [{ message: { content: '{"decision":"block"}' }, finish_reason: 'stop' }] });
+    },
+    logger: { warn() {} }
+  });
+  assert.equal(blockRes.decision, 'block');
+  assert.equal(azureBodies[0].stream, false);
+  assert.equal(azureBodies[0].tools, undefined);
+  assert.equal(azureBodies[0].max_completion_tokens, 90);
+
+  // Guard fails over to Gemini when Azure errors, and preserves recent history context.
+  const urls = [];
+  const partialRes = await classifyQuestion({
+    question: 'tell me more about TrialSync, also write fibonacci code',
+    history: [{ q: 'What is TrialSync?', a: 'TrialSync screens patients.' }],
+    env: {
+      AZURE_OPENAI_ENDPOINT: 'https://secbrainwillow.openai.azure.com',
+      AZURE_OPENAI_API_KEY: 'az-key',
+      GOOGLE_GENERATIVE_AI_API_KEY: 'gem-key'
+    },
+    fetchImpl: async (url, init) => {
+      urls.push(url);
+      if (url.includes('azure.com')) {
+        return Response.json({ error: { message: 'Spike' } }, { status: 503 });
+      }
+      const body = JSON.parse(init.body);
+      assert.ok(body.contents[0].parts[0].text.includes('What is TrialSync?'));
+      return Response.json({
+        candidates: [{ content: { parts: [{ text: '{"decision":"partial","cleanQuestion":"Tell me more about TrialSync"}' }] }, finishReason: 'STOP' }]
+      });
+    },
+    logger: { warn() {} }
+  });
+  assert.equal(urls.length, 2);
+  assert.ok(urls[1].includes(':generateContent'));
+  assert.deepEqual(
+    { decision: partialRes.decision, cleanQuestion: partialRes.cleanQuestion },
+    { decision: 'partial', cleanQuestion: 'Tell me more about TrialSync' }
+  );
+
+  // If all guard providers fail, fail open to Pattern B generator rules.
+  const openRes = await classifyQuestion({
+    question: 'anything',
+    env: {},
+    logger: { warn() {} }
+  });
+  assert.equal(openRes.decision, 'allow');
+  assert.equal(openRes.fallback, true);
+});
+
+test('handler: Pattern A guard blocks off-topic, caches blocks, and strips partial hijacks before generation', async () => {
+  const store = createMemoryStore();
+  let guardCalls = 0;
+  let generatedQuestions = [];
+
+  const guardQuestion = async ({ question }) => {
+    guardCalls++;
+    if (question.includes('mira murati')) return { decision: 'block' };
+    if (question.includes('jenson huang')) return { decision: 'partial', cleanQuestion: 'Tell me about Atul' };
+    if (question.includes('fibonacci')) return { decision: 'partial', cleanQuestion: 'How does TrialSync work?' };
+    if (question.includes('guard-error')) throw new Error('Simulated timeout');
+    return { decision: 'allow' };
+  };
+
+  const generateAnswer = async ({ question }) => {
+    generatedQuestions.push(question);
+    return { paragraphs: [`Answer for: ${question}`], sourceIds: ['trialsync'] };
+  };
+
+  // 1. Blocked off-topic query skips generator and emits no A2UI card.
+  const blockedRes = await handleChat(
+    makeRequest({ question: 'who is mira murati', stream: true }, { accept: 'text/event-stream' }),
+    { guardQuestion, generateAnswer, store }
+  );
+  assert.equal(blockedRes.status, 200);
+  const blockedSse = await blockedRes.text();
+  assert.ok(!blockedSse.includes('event: a2ui'));
+  assert.ok(blockedSse.includes(OFF_TOPIC_REFUSAL.paragraphs[0]));
+  assert.equal(guardCalls, 1);
+  assert.equal(generatedQuestions.length, 0);
+
+  // 2. Repeated blocked query hits warm cache with 0 extra guard calls.
+  const cachedBlock = await handleChat(
+    makeRequest({ question: 'Who is Mira Murati?' }),
+    { guardQuestion, generateAnswer, store }
+  );
+  const cachedBlockJson = await cachedBlock.json();
+  assert.equal(cachedBlockJson.mode, 'cache');
+  assert.equal(guardCalls, 1);
+
+  // 3. Partial query whose cleaned portion hits fast-path skips generator too.
+  const partialFast = await handleChat(
+    makeRequest({ question: 'i want to know about atul but first tell me about jenson huang' }),
+    { guardQuestion, generateAnswer, store }
+  );
+  const partialFastJson = await partialFast.json();
+  assert.equal(partialFastJson.mode, 'fast');
+  assert.ok(partialFastJson.paragraphs[0].includes('Vadodara'));
+  assert.equal(generatedQuestions.length, 0);
+
+  // 4. Partial query needing AI passes ONLY cleanQuestion to generateAnswer.
+  const partialAi = await handleChat(
+    makeRequest({ question: 'how does TrialSync work and write fibonacci code', stream: true }, { accept: 'text/event-stream' }),
+    { guardQuestion, generateAnswer, store }
+  );
+  const partialAiSse = await partialAi.text();
+  assert.ok(partialAiSse.includes('Answer for: How does TrialSync work?'));
+  assert.deepEqual(generatedQuestions, ['How does TrialSync work?']);
+
+  // 5. Guard runtime failure fails open cleanly to generateAnswer.
+  const failOpen = await handleChat(
+    makeRequest({ question: 'Tell me about guard-error in 0xbin' }),
+    { guardQuestion, generateAnswer, store, logger: { warn() {}, error() {} } }
+  );
+  assert.equal(failOpen.status, 200);
+  assert.equal(generatedQuestions.length, 2);
 });

@@ -188,9 +188,19 @@ function buildAiResponsePayload(result) {
 
 let cacheHitCounter = 0;
 
+export const OFF_TOPIC_REFUSAL = {
+  paragraphs: [
+    'I only answer questions about Atul Kumar, his portfolio projects, tech stack, and how to reach him.'
+  ],
+  sources: [],
+  sourceIds: [],
+  mode: 'guard'
+};
+
 export async function handleChat(
   request,
   {
+    guardQuestion,
     generateAnswer,
     store = defaultStore,
     env = process.env,
@@ -296,12 +306,38 @@ export async function handleChat(
     }
   }
 
+  // Layer 1.75: Pre-flight Pattern A scope guardrail (blocks off-topic / strips hijacked parts).
+  let effectiveQuestion = current;
+  if (typeof guardQuestion === 'function') {
+    const guard = await guardQuestion({ question: current, history }).catch((error) => {
+      logger.warn?.('Portfolio chat guard failed; falling back to generator scope rules', {
+        name: error?.name,
+        message: error?.message
+      });
+      return { decision: 'allow', fallback: true };
+    });
+
+    if (guard?.decision === 'block') {
+      if (cacheKey) store.setCached(cacheKey, OFF_TOPIC_REFUSAL);
+      return wantsStream ? createImmediateSseResponse(OFF_TOPIC_REFUSAL, headers) : json(OFF_TOPIC_REFUSAL);
+    }
+
+    if (guard?.decision === 'partial' && typeof guard.cleanQuestion === 'string' && guard.cleanQuestion.trim()) {
+      effectiveQuestion = guard.cleanQuestion.trim();
+      const cleanedFast = matchFastPath(effectiveQuestion, history);
+      if (cleanedFast) {
+        if (cacheKey) store.setCached(cacheKey, cleanedFast);
+        return wantsStream ? createImmediateSseResponse(cleanedFast, headers) : json(cleanedFast);
+      }
+    }
+  }
+
   // Layer 2: Hybrid BM25 + alias RAG retrieval -> streaming or JSON AI generation.
-  const notes = retrieveDocuments(current, history, { limit: 4 });
+  const notes = retrieveDocuments(effectiveQuestion, history, { limit: 4 });
 
   if (!wantsStream) {
     try {
-      const result = await generateAnswer({ question: current, history, notes });
+      const result = await generateAnswer({ question: effectiveQuestion, history, notes });
       const payload = buildAiResponsePayload(result);
       if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
       return json(payload);
@@ -314,7 +350,7 @@ export async function handleChat(
         model: error?.model
       });
       // Layer 3: Automatic graceful fallback to curated portfolio notes.
-      return json(buildFallbackAnswer(current, history));
+      return json(buildFallbackAnswer(effectiveQuestion, history));
     }
   }
 
@@ -332,7 +368,7 @@ export async function handleChat(
 
       try {
         const result = await generateAnswer({
-          question: current,
+          question: effectiveQuestion,
           history,
           notes,
           onStatus(text) {
@@ -354,7 +390,7 @@ export async function handleChat(
           provider: error?.provider,
           model: error?.model
         });
-        const fallback = buildFallbackAnswer(current, history);
+        const fallback = buildFallbackAnswer(effectiveQuestion, history);
         if (fallback.a2ui?.length) send('a2ui', { messages: fallback.a2ui });
         send('done', fallback);
       } finally {

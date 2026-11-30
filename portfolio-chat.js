@@ -929,7 +929,7 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
         }
       ]);
     }
-    if (cacheKey && answer.mode === 'ai' && !answer.draft) {
+    if (cacheKey && (answer.mode === 'ai' || answer.mode === 'guard') && !answer.draft) {
       writeClientCache(cacheKey, {
         paragraphs: answer.paragraphs,
         sources: answer.sources,
