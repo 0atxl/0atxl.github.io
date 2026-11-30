@@ -252,10 +252,10 @@ html.portfolio-chat-opening::view-transition-new(portfolio-chat-panel) {
   cursor: default;
 }
 
-.portfolio-chat-panel :is(button, a):focus-visible,
+.portfolio-chat-panel :is(button, a, input, textarea):focus-visible,
 .portfolio-chat-launcher:focus-visible {
   outline: 1px solid var(--portfolio-accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .portfolio-chat-log {
@@ -347,6 +347,12 @@ html.portfolio-chat-opening::view-transition-new(portfolio-chat-panel) {
     min-block-size: 44px;
     padding: 8px 12px;
   }
+
+  .portfolio-chat-panel .a2ui-btn,
+  .portfolio-chat-panel .a2ui-tab {
+    min-block-size: 40px;
+    padding: 6px 11px;
+  }
 }
 
 .portfolio-chat-question {
@@ -369,6 +375,231 @@ html.portfolio-chat-opening::view-transition-new(portfolio-chat-panel) {
 .portfolio-chat-sources a {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+.portfolio-chat-a2ui {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.portfolio-chat-a2ui-surface {
+  min-width: 0;
+}
+
+.a2ui-card {
+  border: 1px solid var(--chat-border);
+  border-radius: 4px;
+  padding: 9px 10px;
+  background: color-mix(in srgb, var(--chat-border) 10%, transparent);
+}
+
+.a2ui-column {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.a2ui-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.a2ui-row[data-justify="end"] {
+  justify-content: flex-end;
+}
+
+.a2ui-row[data-justify="spaceBetween"] {
+  justify-content: space-between;
+}
+
+.a2ui-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.a2ui-list[data-direction="horizontal"] {
+  flex-direction: row;
+  overflow-x: auto;
+}
+
+.a2ui-divider {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--chat-border) 70%, transparent);
+  margin: 2px 0;
+}
+
+.portfolio-chat-log .a2ui-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.portfolio-chat-log .a2ui-text-h4,
+.portfolio-chat-log .a2ui-text-h5 {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.portfolio-chat-log .a2ui-text-caption {
+  font-size: 11px;
+  color: var(--chat-muted);
+}
+
+.portfolio-chat-panel .a2ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 27px;
+  padding: 3px 8px;
+  border: 1px solid var(--chat-border);
+  border-radius: 4px;
+  background: var(--chat-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.portfolio-chat-panel .a2ui-btn .a2ui-text {
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+
+.portfolio-chat-panel .a2ui-btn:hover {
+  border-color: var(--portfolio-accent);
+  color: var(--portfolio-accent);
+}
+
+.portfolio-chat-panel .a2ui-btn-primary {
+  border-color: var(--portfolio-accent);
+  color: var(--portfolio-accent);
+  font-weight: 600;
+}
+
+.portfolio-chat-panel .a2ui-btn-primary:hover {
+  background: var(--portfolio-accent);
+  color: #fff;
+}
+
+.portfolio-chat-panel .a2ui-btn-borderless {
+  border-color: transparent;
+  background: transparent;
+  color: var(--chat-muted);
+}
+
+.portfolio-chat-panel .a2ui-btn-borderless:hover {
+  border-color: transparent;
+  color: var(--portfolio-accent);
+}
+
+.portfolio-chat-panel .a2ui-btn[aria-pressed="true"] {
+  border-color: var(--portfolio-accent);
+  color: var(--portfolio-accent);
+}
+
+.a2ui-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.a2ui-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--chat-border);
+  padding-bottom: 4px;
+}
+
+.portfolio-chat-panel .a2ui-tab {
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--chat-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.portfolio-chat-panel .a2ui-tab[aria-selected="true"] {
+  border-color: var(--chat-border);
+  border-bottom-color: var(--portfolio-accent);
+  color: inherit;
+  font-weight: 600;
+}
+
+.a2ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.a2ui-field-label {
+  font-size: 11px;
+  color: var(--chat-muted);
+}
+
+.a2ui-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid var(--chat-border);
+  border-radius: 3px;
+  background: var(--chat-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.a2ui-textarea {
+  resize: vertical;
+  min-height: 58px;
+}
+
+.a2ui-input:focus {
+  outline: none;
+  border-color: var(--portfolio-accent);
+}
+
+.a2ui-input[aria-invalid="true"] {
+  border-color: var(--portfolio-accent);
+}
+
+.portfolio-chat-log .a2ui-field-error {
+  margin: 0;
+  font-size: 11px;
+  color: var(--portfolio-accent);
+}
+
+.a2ui-field-error[hidden] {
+  display: none;
+}
+
+.a2ui-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.a2ui-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .portfolio-chat-status {
@@ -490,7 +721,8 @@ html.portfolio-chat-opening::view-transition-new(portfolio-chat-panel) {
     min-height: 44px;
   }
 
-  .portfolio-chat-form input {
+  .portfolio-chat-form input,
+  .a2ui-input {
     font-size: 16px;
   }
 }

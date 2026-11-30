@@ -3,7 +3,15 @@ import {
   matchFastPath,
   normalizeCacheKey,
   starterPrompts
-} from './chat-api/lib/knowledge.js?v=9';
+} from './chat-api/lib/knowledge.js?v=10';
+import {
+  buildContactSurface,
+  buildMessageStatusUpdate,
+  collectOpenUrls,
+  makeSurfaceId,
+  retargetA2uiSurfaceIds
+} from './chat-api/lib/a2ui.js?v=1';
+import { createA2uiProcessor } from './portfolio-a2ui.js?v=1';
 
 const launcher = document.querySelector('#portfolio-chat-launcher');
 const panel = document.querySelector('#portfolio-chat');
@@ -17,7 +25,7 @@ const status = document.querySelector('#portfolio-chat-status');
 const phoneLayout = matchMedia('(max-width: 820px), (max-height: 520px) and (pointer: coarse)');
 const visualViewport = window.visualViewport;
 
-const CACHE_PREFIX = 'atulk-chat:v8:';
+const CACHE_PREFIX = 'atulk-chat:v9:';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const INTRO_TEXT = 'Ask about a project, my background, or how to reach me.';
 const DEFAULT_PLACEHOLDER = 'Ask a question...';
@@ -32,7 +40,9 @@ let restingHeight = 0;
 let restingWidth = 0;
 let suggestionsEl = null;
 let activeInlineActionsEl = null;
-const messageFlow = { step: null, message: '', sender: '', fromDraft: false };
+let clientSurfaceTurn = 0;
+const messageFlow = { step: null, message: '', sender: '', fromDraft: false, activeSurfaceId: '' };
+const a2ui = createA2uiProcessor({ onAction: handleA2uiAction });
 
 function isScrolledNearEnd() {
   return log.scrollHeight - log.scrollTop - log.clientHeight < 24;
@@ -171,7 +181,29 @@ function renderStreamingText(box, rawText) {
   if (pinBottom) log.scrollTop = log.scrollHeight;
 }
 
-function renderFinalAnswer(box, { paragraphs, sources }) {
+function mountA2uiMessages(box, rawMessages) {
+  if (!Array.isArray(rawMessages) || !rawMessages.length) return [];
+  const messages = retargetA2uiSurfaceIds(rawMessages, `t${++clientSurfaceTurn}`);
+  const createdIds = a2ui.processMessages(messages);
+  if (!createdIds.length) return [];
+
+  let wrap = box.querySelector('.portfolio-chat-a2ui');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'portfolio-chat-a2ui';
+    box.append(wrap);
+  }
+  for (const surfaceId of createdIds) {
+    const surfaceHost = document.createElement('div');
+    surfaceHost.className = 'portfolio-chat-a2ui-surface';
+    surfaceHost.dataset.surfaceId = surfaceId;
+    wrap.append(surfaceHost);
+    a2ui.mountSurface(surfaceId, surfaceHost);
+  }
+  return createdIds;
+}
+
+function renderFinalAnswer(box, { paragraphs, sources, a2ui: a2uiMessages }) {
   if (!Array.isArray(paragraphs) || !paragraphs.length || paragraphs.some((text) => typeof text !== 'string')) {
     throw new Error('Chat returned an unreadable reply.');
   }
@@ -184,12 +216,14 @@ function renderFinalAnswer(box, { paragraphs, sources }) {
     box.append(paragraph);
   }
 
+  const surfaceUrls = collectOpenUrls(a2uiMessages);
   const links = document.createElement('p');
   links.className = 'portfolio-chat-sources';
   for (const source of Array.isArray(sources) ? sources.slice(0, 6) : []) {
     try {
       const url = new URL(source.url);
       if (!['https:', 'mailto:'].includes(url.protocol) || typeof source.title !== 'string') continue;
+      if (surfaceUrls.has(url.href)) continue;
       const link = document.createElement('a');
       link.href = url.href;
       link.rel = 'noopener noreferrer';
@@ -201,16 +235,20 @@ function renderFinalAnswer(box, { paragraphs, sources }) {
     }
   }
   if (links.childElementCount) box.append(links);
+
+  const createdIds = mountA2uiMessages(box, a2uiMessages);
   if (pinBottom) log.scrollTop = log.scrollHeight;
+  return createdIds;
 }
 
-async function consumeSseResponse(response, { onDelta, onStatus }) {
+async function consumeSseResponse(response, { onDelta, onStatus, onA2ui }) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Chat stream was empty.');
 
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let finalPayload = null;
+  let streamedA2ui = null;
 
   const processBlock = (rawBlock) => {
     let eventName = 'message';
@@ -228,6 +266,9 @@ async function consumeSseResponse(response, { onDelta, onStatus }) {
       onStatus?.(payload.text);
     } else if (eventName === 'delta' && typeof payload?.text === 'string') {
       onDelta(payload.text);
+    } else if (eventName === 'a2ui' && Array.isArray(payload?.messages)) {
+      streamedA2ui = payload.messages;
+      onA2ui?.(payload.messages);
     } else if (eventName === 'done') {
       finalPayload = payload;
     }
@@ -253,12 +294,19 @@ async function consumeSseResponse(response, { onDelta, onStatus }) {
   }
 
   if (!finalPayload) throw new Error('Chat stream ended unexpectedly.');
+  if (!finalPayload.a2ui && streamedA2ui) {
+    finalPayload.a2ui = streamedA2ui;
+  }
   return finalPayload;
 }
 
-async function requestAnswer(question, callbacks) {
+async function requestAnswer({ question, actionEnvelope }, callbacks) {
   const endpoint = panel.dataset.endpoint;
   if (!endpoint) return buildFallbackAnswer(question, history);
+
+  const requestBody = actionEnvelope
+    ? { action: actionEnvelope, history: history.slice(-3), stream: true }
+    : { question, history: history.slice(-3), stream: true };
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -266,11 +314,7 @@ async function requestAnswer(question, callbacks) {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream'
     },
-    body: JSON.stringify({
-      question,
-      history: history.slice(-3),
-      stream: true
-    }),
+    body: JSON.stringify(requestBody),
     credentials: 'omit',
     signal: AbortSignal.timeout(24_000)
   });
@@ -336,6 +380,7 @@ function resetMessageFlow() {
   messageFlow.message = '';
   messageFlow.sender = '';
   messageFlow.fromDraft = false;
+  messageFlow.activeSurfaceId = '';
   questionInput.placeholder = DEFAULT_PLACEHOLDER;
   questionInput.maxLength = DEFAULT_MAX_LENGTH;
   clearInlineActions();
@@ -500,9 +545,158 @@ async function sendDirectMessage(sender) {
   }
 }
 
+async function sendA2uiDirectMessage({ surfaceId, message, sender }) {
+  const endpoint = getMessageEndpoint();
+  if (!endpoint) {
+    resetMessageFlow();
+    a2ui.processMessages(
+      buildMessageStatusUpdate({
+        surfaceId,
+        status: 'error',
+        message,
+        sender,
+        errorText: 'Direct messaging isn’t configured right now. You can email hello@atulk.me instead.'
+      })
+    );
+    return;
+  }
+
+  submit.disabled = true;
+  log.setAttribute('aria-busy', 'true');
+  a2ui.processMessages(buildMessageStatusUpdate({ surfaceId, status: 'sending' }));
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, sender }),
+      credentials: 'omit',
+      signal: AbortSignal.timeout(12_000)
+    });
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(data?.error || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.');
+    }
+
+    resetMessageFlow();
+    a2ui.processMessages(buildMessageStatusUpdate({ surfaceId, status: 'sent', message, sender }));
+  } catch (error) {
+    resetMessageFlow();
+    a2ui.processMessages(
+      buildMessageStatusUpdate({
+        surfaceId,
+        status: 'error',
+        message,
+        sender,
+        errorText: error?.message || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.'
+      })
+    );
+  } finally {
+    log.removeAttribute('aria-busy');
+    submit.disabled = false;
+    log.scrollTop = log.scrollHeight;
+  }
+}
+
+function showLocalComposerCard({ draft = '', sender = '', echoText = '' } = {}) {
+  if (echoText) showQuestion(echoText);
+  const surfaceMessages = buildContactSurface({
+    surfaceId: makeSurfaceId('client', 'compose'),
+    mode: 'compose',
+    draft,
+    sender
+  });
+  const box = createAnswerContainer();
+  const createdIds = renderFinalAnswer(box, {
+    paragraphs: ['Write your message for Atul below and hit Send when ready.'],
+    sources: [],
+    a2ui: surfaceMessages
+  });
+  messageFlow.step = 'compose_surface';
+  messageFlow.activeSurfaceId = createdIds[0] || '';
+  const targetSelector = draft ? '[data-component-id="field_sender"] .a2ui-input' : '[data-component-id="field_message"] .a2ui-input';
+  box.querySelector(targetSelector)?.focus({ preventScroll: true });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function handleA2uiAction(envelope) {
+  const act = envelope?.action;
+  if (!act?.name) return;
+
+  if (act.name === 'open_message_composer') {
+    if (submit.disabled) return;
+    showLocalComposerCard({
+      draft: typeof act.context?.message === 'string' ? act.context.message : '',
+      sender: typeof act.context?.sender === 'string' ? act.context.sender : '',
+      echoText: act.userMessage || 'Message Atul'
+    });
+    return;
+  }
+
+  if (act.name === 'cancel_message_composer') {
+    if (submit.disabled) return;
+    a2ui.processMessages(buildMessageStatusUpdate({ surfaceId: act.surfaceId, status: 'cancelled' }));
+    resetMessageFlow();
+    questionInput.focus({ preventScroll: true });
+    return;
+  }
+
+  if (act.name === 'send_direct_message') {
+    if (submit.disabled) return;
+    const ok = a2ui.validateSurfaceChecks(act.surfaceId);
+    if (!ok) return;
+    const message = String(act.context?.message ?? '').trim();
+    const sender = String(act.context?.sender ?? '').trim();
+    if (message.length < 2 || !sender) return;
+    await sendA2uiDirectMessage({ surfaceId: act.surfaceId, message, sender });
+    return;
+  }
+
+  if (submit.disabled) return;
+  const question = String(act.context?.question || act.userMessage || '').trim();
+  if (!question) return;
+  await askQuestion(question, { actionEnvelope: envelope, displayLabel: act.userMessage || question });
+}
+
 async function handleMessageFlowInput(rawInput) {
   const text = rawInput.trim();
   if (!text) return true;
+
+  if (messageFlow.step === 'offer_surface') {
+    if (YES_REPLY.test(text)) {
+      questionInput.value = '';
+      showStatus();
+      resetMessageFlow();
+      showLocalComposerCard({ echoText: text });
+      return true;
+    }
+    if (NO_REPLY.test(text)) {
+      showQuestion(text);
+      questionInput.value = '';
+      showStatus();
+      resetMessageFlow();
+      replyLocal(['No problem — let me know if you want to ask anything else about Atul.']);
+      return true;
+    }
+    resetMessageFlow();
+    return false;
+  }
+
+  if (messageFlow.step === 'compose_surface') {
+    if (CANCEL_REPLY.test(text)) {
+      showQuestion(text);
+      questionInput.value = '';
+      showStatus();
+      if (messageFlow.activeSurfaceId) {
+        a2ui.processMessages(buildMessageStatusUpdate({ surfaceId: messageFlow.activeSurfaceId, status: 'cancelled' }));
+      }
+      resetMessageFlow();
+      return true;
+    }
+    resetMessageFlow();
+    return false;
+  }
 
   if (messageFlow.step === 'offer') {
     clearInlineActions();
@@ -591,7 +785,21 @@ async function handleMessageFlowInput(rawInput) {
   return false;
 }
 
-function handleAnswerAction(answer) {
+function handleAnswerAction(answer, createdIds = []) {
+  if (createdIds.length) {
+    if (answer?.draft || answer?.action === 'start_message') {
+      messageFlow.step = 'compose_surface';
+      messageFlow.activeSurfaceId = createdIds[0];
+      return;
+    }
+    if (answer?.action === 'offer_message' || (Array.isArray(answer?.sourceIds) && answer.sourceIds.includes('contact'))) {
+      messageFlow.step = 'offer_surface';
+      messageFlow.activeSurfaceId = createdIds[0];
+      return;
+    }
+    return;
+  }
+
   if (answer?.draft) {
     messageFlow.message = answer.draft;
     if (answer.sender) {
@@ -632,6 +840,7 @@ function handleAnswerAction(answer) {
 function clearChat() {
   if (submit.disabled) return;
   resetMessageFlow();
+  a2ui.clear();
   history.length = 0;
   suggestionsEl = null;
   log.replaceChildren();
@@ -645,11 +854,11 @@ function clearChat() {
   questionInput.focus({ preventScroll: true });
 }
 
-async function askQuestion(rawQuestion) {
+async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = '' } = {}) {
   const question = rawQuestion.trim();
   if (!question || submit.disabled) return;
 
-  if (messageFlow.step) {
+  if (!actionEnvelope && messageFlow.step) {
     const handled = await handleMessageFlowInput(question);
     if (handled) return;
   }
@@ -660,7 +869,7 @@ async function askQuestion(rawQuestion) {
   }
   clearInlineActions();
 
-  showQuestion(question);
+  showQuestion(displayLabel || question);
   questionInput.value = '';
   showStatus();
   log.scrollTop = log.scrollHeight;
@@ -669,9 +878,9 @@ async function askQuestion(rawQuestion) {
   const fast = matchFastPath(question, history);
   if (fast) {
     const box = createAnswerContainer();
-    renderFinalAnswer(box, fast);
+    const createdIds = renderFinalAnswer(box, fast);
     recordTurn(question, fast);
-    handleAnswerAction(fast);
+    handleAnswerAction(fast, createdIds);
     return;
   }
 
@@ -680,9 +889,9 @@ async function askQuestion(rawQuestion) {
   const cached = cacheKey ? readClientCache(cacheKey) : null;
   if (cached) {
     const box = createAnswerContainer();
-    renderFinalAnswer(box, cached);
+    const createdIds = renderFinalAnswer(box, cached);
     recordTurn(question, cached);
-    handleAnswerAction(cached);
+    handleAnswerAction(cached, createdIds);
     return;
   }
 
@@ -694,7 +903,7 @@ async function askQuestion(rawQuestion) {
   log.scrollTop = log.scrollHeight;
 
   try {
-    const answer = await requestAnswer(question, {
+    const answer = await requestAnswer({ question, actionEnvelope }, {
       onStatus(text) {
         if (!streamed) renderToolStatus(box, text);
       },
@@ -703,10 +912,10 @@ async function askQuestion(rawQuestion) {
         renderStreamingText(box, streamed);
       }
     });
-    renderFinalAnswer(box, answer);
+    const createdIds = renderFinalAnswer(box, answer);
     recordTurn(question, answer);
-    if (answer.draft || answer.action) {
-      handleAnswerAction(answer);
+    if (answer.draft || answer.action || createdIds.length) {
+      handleAnswerAction(answer, createdIds);
     } else if (Array.isArray(answer.sourceIds) && answer.sourceIds.includes('contact')) {
       messageFlow.step = 'offer';
       appendInlineActions([
@@ -724,7 +933,8 @@ async function askQuestion(rawQuestion) {
       writeClientCache(cacheKey, {
         paragraphs: answer.paragraphs,
         sources: answer.sources,
-        sourceIds: answer.sourceIds
+        sourceIds: answer.sourceIds,
+        ...(answer.a2ui?.length ? { a2ui: answer.a2ui } : {})
       });
     }
     showStatus(answer.notice || '');
@@ -735,9 +945,9 @@ async function askQuestion(rawQuestion) {
     } else {
       // Layer 3: Client-side offline / network-failure fallback to curated notes.
       const fallback = buildFallbackAnswer(question, history);
-      renderFinalAnswer(box, fallback);
+      const createdIds = renderFinalAnswer(box, fallback);
       recordTurn(question, fallback);
-      handleAnswerAction(fallback);
+      handleAnswerAction(fallback, createdIds);
       showStatus(fallback.notice || 'Showing curated portfolio notes right now.');
     }
   } finally {

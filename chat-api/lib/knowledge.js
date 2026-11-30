@@ -1,5 +1,6 @@
 // Pure browser + Node ESM knowledge base, deterministic fast-path, and hybrid BM25/alias RAG retriever.
 // Publish only information already shared on the portfolio or linked public pages.
+import { buildAnswerA2ui, sanitizeActionUrl } from './a2ui.js';
 
 export const starterPrompts = [
   { label: 'Projects', question: 'What projects has Atul built?' },
@@ -187,6 +188,36 @@ export const publicNotes = [
 
 export const notesById = new Map(publicNotes.map((note) => [note.id, note]));
 
+const ALLOWED_PORTFOLIO_URLS = new Set();
+const ALLOWED_GITHUB_PREFIXES = [];
+
+for (const note of publicNotes) {
+  const candidates = [
+    note.url,
+    note.repo,
+    ...(Array.isArray(note.links) ? note.links.map((l) => l?.url) : [])
+  ];
+  for (const raw of candidates) {
+    const safe = sanitizeActionUrl(raw);
+    if (!safe) continue;
+    ALLOWED_PORTFOLIO_URLS.add(safe);
+  }
+  const safeRepo = sanitizeActionUrl(note.repo);
+  if (safeRepo && safeRepo.startsWith('https://github.com/0atxl/')) {
+    ALLOWED_GITHUB_PREFIXES.push(safeRepo.replace(/\/+$/, ''));
+  }
+}
+
+export function isAllowlistedPortfolioUrl(rawUrl) {
+  const safe = sanitizeActionUrl(rawUrl);
+  if (!safe) return false;
+  if (ALLOWED_PORTFOLIO_URLS.has(safe)) return true;
+  if (safe.startsWith('https://github.com/0atxl/')) {
+    return ALLOWED_GITHUB_PREFIXES.some((prefix) => safe === prefix || safe.startsWith(`${prefix}/`));
+  }
+  return false;
+}
+
 export const repoSlugByProjectId = Object.fromEntries(
   publicNotes
     .filter((note) => typeof note.repo === 'string' && note.repo.startsWith('https://github.com/'))
@@ -263,7 +294,17 @@ for (const entry of corpusIndex) {
   }
 }
 
-const projectIds = new Set(['0xbin', 'trialsync', 'morning', 'clawforge', 'subpoena', 'stickies', 'apsis', 'frost', 'door']);
+export const projectIds = new Set(['0xbin', 'trialsync', 'morning', 'clawforge', 'subpoena', 'stickies', 'apsis', 'frost', 'door']);
+export const allProjectNotes = publicNotes.filter((note) => projectIds.has(note.id));
+
+export function buildPortfolioA2ui(options = {}) {
+  return buildAnswerA2ui({
+    ...options,
+    notesById,
+    allProjectNotes,
+    projectIdSet: projectIds
+  });
+}
 
 function findNamedEntries(text) {
   const q = phrase(text);
@@ -397,14 +438,16 @@ export function matchFastPath(question, history = []) {
     /^(i want to|i d like to|id like to|can i|let me) (message|msg|dm|send a message to|leave a message for) (atul|him|hm|you)$/.test(norm) ||
     /^(direct message|send message|snd msg|leave message|msg)$/.test(norm)
   ) {
+    const a2ui = buildPortfolioA2ui({ action: 'start_message', surfacePrefix: 'fast' });
     return {
       paragraphs: [
-        'Sure — what would you like to send Atul? (Type cancel anytime to stop.)'
+        'Write your message for Atul below and hit Send when ready.'
       ],
       sources: [],
       sourceIds: [],
       mode: 'fast',
-      action: 'start_message'
+      action: 'start_message',
+      ...(a2ui?.length ? { a2ui } : {})
     };
   }
 
@@ -414,6 +457,11 @@ export function matchFastPath(question, history = []) {
     /^(how (can|do) i (contact|reach|email|connect with|message|get in touch with) (atul|him|you)|what is (atul s|atuls|his|your) (email|github|linkedin|contact|x|twitter)|where can i find (atul|him|you))$/.test(norm)
   ) {
     const doc = notesById.get('contact');
+    const a2ui = buildPortfolioA2ui({
+      sourceIds: [doc.id],
+      action: 'offer_message',
+      surfacePrefix: 'fast'
+    });
     return {
       paragraphs: [
         doc.text,
@@ -422,18 +470,21 @@ export function matchFastPath(question, history = []) {
       sources: citationsFor([doc]),
       sourceIds: [doc.id],
       mode: 'fast',
-      action: 'offer_message'
+      action: 'offer_message',
+      ...(a2ui?.length ? { a2ui } : {})
     };
   }
 
   // 4. Direct competitive programming profiles lookup.
   if (/^(competitive programming|cp profiles|coding profiles|leetcode|codeforces|codechef|hackerrank|profiles)$/.test(norm)) {
     const doc = notesById.get('profiles');
+    const a2ui = buildPortfolioA2ui({ sourceIds: [doc.id], surfacePrefix: 'fast' });
     return {
       paragraphs: [doc.text],
       sources: citationsFor([doc]),
       sourceIds: [doc.id],
-      mode: 'fast'
+      mode: 'fast',
+      ...(a2ui?.length ? { a2ui } : {})
     };
   }
 
@@ -441,6 +492,7 @@ export function matchFastPath(question, history = []) {
   if (!history?.length || !followUpCue.test(cleaned)) {
     if (/^(projects|portfolio|what projects has atul built|what projects|list projects|show projects|what has atul built|what have you built|what is atul building)$/.test(norm)) {
       const doc = notesById.get('projects');
+      const a2ui = buildPortfolioA2ui({ sourceIds: [doc.id], surfacePrefix: 'fast' });
       return {
         paragraphs: [
           doc.text,
@@ -448,7 +500,8 @@ export function matchFastPath(question, history = []) {
         ],
         sources: citationsFor([doc]),
         sourceIds: [doc.id],
-        mode: 'fast'
+        mode: 'fast',
+        ...(a2ui?.length ? { a2ui } : {})
       };
     }
 
@@ -538,10 +591,13 @@ export function buildFallbackAnswer(question, history = []) {
       notice: 'Quick reply while live AI reconnects.'
     };
   }
+  const sourceIds = docs.map(({ id }) => id);
+  const a2ui = buildPortfolioA2ui({ sourceIds, surfacePrefix: 'fallback' });
   return {
     paragraphs: docs.map(({ text }) => text),
     sources: citationsFor(docs),
-    sourceIds: docs.map(({ id }) => id),
+    sourceIds,
+    ...(a2ui?.length ? { a2ui } : {}),
     mode: 'fallback',
     notice: 'Quick summary while live AI reconnects.'
   };

@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
   buildFallbackAnswer,
+  buildPortfolioA2ui,
   citationsByIds,
   matchFastPath,
   normalizeCacheKey,
   retrieveDocuments
 } from './knowledge.js';
+import { retargetA2uiSurfaceIds } from './a2ui.js';
 
 const defaultAllowedOrigins = [
   'https://atulk.me',
@@ -23,11 +25,30 @@ const turnSchema = z.union([
   })
 ]);
 
-const inputSchema = z.strictObject({
-  question: questionSchema,
-  history: z.array(turnSchema).max(3).default([]),
-  stream: z.boolean().optional()
+const a2uiActionEnvelopeSchema = z.strictObject({
+  version: z.literal('1.0'),
+  action: z.strictObject({
+    name: z.string().trim().min(1).max(64),
+    surfaceId: z.string().trim().min(1).max(120),
+    sourceComponentId: z.string().trim().min(1).max(120),
+    timestamp: z.string().trim().max(64).optional(),
+    userMessage: z.string().trim().max(400).optional(),
+    context: z.record(z.string(), z.unknown()).default({})
+  })
 });
+
+const inputSchema = z.union([
+  z.strictObject({
+    question: questionSchema,
+    history: z.array(turnSchema).max(3).default([]),
+    stream: z.boolean().optional()
+  }),
+  z.strictObject({
+    action: a2uiActionEnvelopeSchema,
+    history: z.array(turnSchema).max(3).default([]),
+    stream: z.boolean().optional()
+  })
+]);
 
 const maxBodyBytes = 12_288;
 
@@ -139,8 +160,33 @@ function createImmediateSseResponse(payload, baseHeaders) {
   const headers = new Headers(baseHeaders);
   headers.set('Content-Type', 'text/event-stream; charset=utf-8');
   headers.set('X-Accel-Buffering', 'no');
-  return new Response(formatSse('done', payload), { status: 200, headers });
+  const body = (payload?.a2ui?.length ? formatSse('a2ui', { messages: payload.a2ui }) : '') + formatSse('done', payload);
+  return new Response(body, { status: 200, headers });
 }
+
+function buildAiResponsePayload(result) {
+  const a2ui = !result.draft && result.a2ui?.length
+    ? result.a2ui
+    : buildPortfolioA2ui({
+        sourceIds: result.sourceIds,
+        draft: result.draft,
+        sender: result.sender,
+        repoMetaByProjectId: result.repoMetaByProjectId,
+        surfacePrefix: 'ai'
+      });
+
+  return {
+    paragraphs: result.paragraphs,
+    sources: citationsByIds(result.sourceIds),
+    sourceIds: result.sourceIds,
+    ...(result.draft ? { draft: result.draft } : {}),
+    ...(result.sender ? { sender: result.sender } : {}),
+    ...(a2ui?.length ? { a2ui } : {}),
+    mode: 'ai'
+  };
+}
+
+let cacheHitCounter = 0;
 
 export async function handleChat(
   request,
@@ -196,8 +242,38 @@ export async function handleChat(
     return json({ error: 'Enter a question of 1–400 characters.' }, 400);
   }
 
-  const { question: current, history, stream: requestedStream } = parsed.data;
+  const { history, stream: requestedStream } = parsed.data;
   const wantsStream = requestedStream === true || (request.headers.get('accept') ?? '').includes('text/event-stream');
+
+  let current = '';
+  if ('action' in parsed.data) {
+    const act = parsed.data.action.action;
+    if (act.name === 'open_message_composer') {
+      const draft = typeof act.context?.message === 'string' ? act.context.message.slice(0, 1000) : '';
+      const sender = typeof act.context?.sender === 'string' ? act.context.sender.slice(0, 160) : '';
+      const a2ui = buildPortfolioA2ui({ action: 'start_message', draft, sender, surfacePrefix: 'action' });
+      const reply = {
+        paragraphs: ['Write your message for Atul below and hit Send when ready.'],
+        sources: [],
+        sourceIds: [],
+        ...(draft ? { draft } : {}),
+        ...(sender ? { sender } : {}),
+        action: 'start_message',
+        ...(a2ui?.length ? { a2ui } : {}),
+        mode: 'fast'
+      };
+      return wantsStream ? createImmediateSseResponse(reply, headers) : json(reply);
+    }
+
+    const fromContext = typeof act.context?.question === 'string' ? act.context.question.trim() : '';
+    const candidate = (fromContext || act.userMessage || '').trim();
+    if (!candidate || candidate.length > 400) {
+      return json({ error: 'Enter a question of 1–400 characters.' }, 400);
+    }
+    current = candidate;
+  } else {
+    current = parsed.data.question;
+  }
 
   // Layer 1: Instant deterministic fast-path (0 AI tokens, <5ms).
   const fast = matchFastPath(current, history);
@@ -210,7 +286,12 @@ export async function handleChat(
   if (cacheKey) {
     const cached = store.getCached(cacheKey);
     if (cached) {
-      const hit = { ...cached, mode: 'cache' };
+      cacheHitCounter = (cacheHitCounter + 1) % 1_000_000;
+      const hit = {
+        ...cached,
+        ...(cached.a2ui?.length ? { a2ui: retargetA2uiSurfaceIds(cached.a2ui, `c${cacheHitCounter}`) } : {}),
+        mode: 'cache'
+      };
       return wantsStream ? createImmediateSseResponse(hit, headers) : json(hit);
     }
   }
@@ -221,14 +302,7 @@ export async function handleChat(
   if (!wantsStream) {
     try {
       const result = await generateAnswer({ question: current, history, notes });
-      const payload = {
-        paragraphs: result.paragraphs,
-        sources: citationsByIds(result.sourceIds),
-        sourceIds: result.sourceIds,
-        ...(result.draft ? { draft: result.draft } : {}),
-        ...(result.sender ? { sender: result.sender } : {}),
-        mode: 'ai'
-      };
+      const payload = buildAiResponsePayload(result);
       if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
       return json(payload);
     } catch (error) {
@@ -268,15 +342,9 @@ export async function handleChat(
             send('delta', { text });
           }
         });
-        const payload = {
-          paragraphs: result.paragraphs,
-          sources: citationsByIds(result.sourceIds),
-          sourceIds: result.sourceIds,
-          ...(result.draft ? { draft: result.draft } : {}),
-          ...(result.sender ? { sender: result.sender } : {}),
-          mode: 'ai'
-        };
+        const payload = buildAiResponsePayload(result);
         if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
+        if (payload.a2ui?.length) send('a2ui', { messages: payload.a2ui });
         send('done', payload);
       } catch (error) {
         logger.error?.('Portfolio chat stream failed; falling back to curated notes', {
@@ -286,7 +354,9 @@ export async function handleChat(
           provider: error?.provider,
           model: error?.model
         });
-        send('done', buildFallbackAnswer(current, history));
+        const fallback = buildFallbackAnswer(current, history);
+        if (fallback.a2ui?.length) send('a2ui', { messages: fallback.a2ui });
+        send('done', fallback);
       } finally {
         controller.close();
       }
