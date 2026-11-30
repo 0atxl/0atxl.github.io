@@ -112,12 +112,13 @@ test('a2ui validation: validates v1.0 envelopes, rejects unsafe URLs / bad compo
   assert.equal(statusUpdate[1].updateDataModel.surfaceId, 'contact_1');
 });
 
-test('a2ui knowledge integration: contact, compose, projects, and fallback comparison emit valid surfaces', () => {
+test('a2ui knowledge integration: contact, compose, projects, and comparison-only tabs emit uncluttered surfaces', () => {
   const contact = matchFastPath('How can I contact Atul?');
   assert.equal(validateA2uiMessages(contact.a2ui).valid, true);
-  const openUrls = collectOpenUrls(contact.a2ui);
-  assert.ok(openUrls.has('mailto:hello@atulk.me'));
-  assert.ok(openUrls.has('https://github.com/0atxl'));
+  assert.ok(contact.a2ui[0].createSurface.components.some((c) => c.action?.event?.name === 'open_message_composer'));
+  assert.equal(contact.a2ui[0].createSurface.components.some((c) => c.component === 'Card'), false);
+  assert.ok(contact.sources.some((s) => s.url === 'mailto:hello@atulk.me'));
+  assert.ok(contact.sources.some((s) => s.url === 'https://github.com/0atxl'));
 
   const compose = matchFastPath('message Atul');
   assert.equal(validateA2uiMessages(compose.a2ui).valid, true);
@@ -125,14 +126,25 @@ test('a2ui knowledge integration: contact, compose, projects, and fallback compa
 
   const projects = matchFastPath('What projects has Atul built?');
   assert.equal(validateA2uiMessages(projects.a2ui).valid, true);
+  assert.equal(projects.a2ui[0].createSurface.components.some((c) => c.component === 'Card'), false);
   assert.ok(projects.a2ui[0].createSurface.components.some((c) => c.action?.event?.name === 'ask_question'));
 
   const greeting = matchFastPath('hi');
   assert.equal(greeting.a2ui, undefined);
 
+  // Single-project fallback without repoMeta stays clean prose + inline source links (no redundant card).
   const fallback = buildFallbackAnswer('How does apsis recover SOL?');
-  assert.equal(validateA2uiMessages(fallback.a2ui).valid, true);
-  assert.ok(collectOpenUrls(fallback.a2ui).has('https://ap-sis.vercel.app/'));
+  assert.equal(fallback.a2ui, undefined);
+  assert.ok(fallback.sources.some((s) => s.url === 'https://ap-sis.vercel.app/'));
+
+  // Multi-project query without comparison intent does NOT emit Tabs.
+  const nonCompare = buildFallbackAnswer('Which projects use Go and React?');
+  assert.equal(nonCompare.a2ui, undefined);
+
+  // Explicit comparison query emits Tabs surface.
+  const compareFallback = buildFallbackAnswer('Compare 0xbin and Morning');
+  assert.equal(validateA2uiMessages(compareFallback.a2ui).valid, true);
+  assert.ok(compareFallback.a2ui[0].createSurface.components.some((c) => c.component === 'Tabs'));
 
   const compare = buildComparisonSurface({
     notes: retrieveDocuments('Compare 0xbin and Morning')
@@ -218,10 +230,10 @@ test('a2ui Phase 2 marker & providers: validates optional [[A2UI: ...]] and enri
   const sseText = await res.text();
   assert.ok(sseText.includes('event: a2ui'));
   assert.ok(sseText.includes('event: done'));
-  assert.ok(sseText.includes('Go · MIT · 14★ · pushed 2026-11-18'));
+  assert.ok(sseText.includes('0xbin on GitHub: Go · MIT · 14★ · updated 2026-11-18'));
 });
 
-test('a2ui handler round-trip: accepts renderer_to_agent actions, drafts composer surface, and retargets cached surfaceIds', async () => {
+test('a2ui handler round-trip: accepts renderer_to_agent actions, prevents multi-project spill on single queries, and retargets cached surfaceIds', async () => {
   const store = createMemoryStore();
   let calls = 0;
 
@@ -235,9 +247,16 @@ test('a2ui handler round-trip: accepts renderer_to_agent actions, drafts compose
         sender: 'Asha'
       };
     }
+    if (question.includes('Compare')) {
+      return {
+        paragraphs: ['0xbin is an encrypted paste app, while Morning is a voice assistant.'],
+        sourceIds: ['0xbin', 'morning']
+      };
+    }
+    // Simulate an AI reply that cites 2 projects even for a single-project question.
     return {
       paragraphs: ['TrialSync screens patients with FastAPI and Gemini.'],
-      sourceIds: ['trialsync']
+      sourceIds: ['trialsync', '0xbin']
     };
   };
 
@@ -262,7 +281,7 @@ test('a2ui handler round-trip: accepts renderer_to_agent actions, drafts compose
   assert.equal(composerJson.action, 'start_message');
   assert.equal(validateA2uiMessages(composerJson.a2ui).valid, true);
 
-  // 2. ask_question action routes through RAG + AI and returns a2ui Project Card.
+  // 2. Single-project ask_question does NOT emit multi-project Tabs even if 2 sourceIds were cited.
   const askAction = await handleChat(
     makeChatRequest({
       action: {
@@ -280,16 +299,26 @@ test('a2ui handler round-trip: accepts renderer_to_agent actions, drafts compose
   );
   const askJson = await askAction.json();
   assert.equal(calls, 1);
-  assert.equal(validateA2uiMessages(askJson.a2ui).valid, true);
-  const firstSurfaceId = askJson.a2ui[0].createSurface.surfaceId;
+  assert.equal(askJson.a2ui, undefined);
+  assert.ok(askJson.sources.some((s) => s.url === 'https://trialsync.atuls.me/'));
 
-  // 3. Repeat same query hits warm cache and retargets surfaceId to prevent collisions.
+  // 3. Explicit comparison emits Tabs and repeat query hits warm cache with retargeted surfaceId.
+  const compare1 = await handleChat(
+    makeChatRequest({ question: 'Compare 0xbin and Morning' }),
+    { store, generateAnswer }
+  );
+  const compare1Json = await compare1.json();
+  assert.equal(calls, 2);
+  assert.equal(validateA2uiMessages(compare1Json.a2ui).valid, true);
+  assert.ok(compare1Json.a2ui[0].createSurface.components.some((c) => c.component === 'Tabs'));
+  const firstSurfaceId = compare1Json.a2ui[0].createSurface.surfaceId;
+
   const repeat = await handleChat(
-    makeChatRequest({ question: 'How does TrialSync work?' }),
+    makeChatRequest({ question: 'compare 0xbin and morning' }),
     { store, generateAnswer }
   );
   const repeatJson = await repeat.json();
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(repeatJson.mode, 'cache');
   assert.notEqual(repeatJson.a2ui[0].createSurface.surfaceId, firstSurfaceId);
 

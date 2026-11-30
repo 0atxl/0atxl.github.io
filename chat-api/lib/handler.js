@@ -164,7 +164,7 @@ function createImmediateSseResponse(payload, baseHeaders) {
   return new Response(body, { status: 200, headers });
 }
 
-function buildAiResponsePayload(result) {
+function buildAiResponsePayload(result, question = '') {
   const a2ui = !result.draft && result.a2ui?.length
     ? result.a2ui
     : buildPortfolioA2ui({
@@ -172,6 +172,7 @@ function buildAiResponsePayload(result) {
         draft: result.draft,
         sender: result.sender,
         repoMetaByProjectId: result.repoMetaByProjectId,
+        question,
         surfacePrefix: 'ai'
       });
 
@@ -338,7 +339,7 @@ export async function handleChat(
   if (!wantsStream) {
     try {
       const result = await generateAnswer({ question: effectiveQuestion, history, notes });
-      const payload = buildAiResponsePayload(result);
+      const payload = buildAiResponsePayload(result, effectiveQuestion);
       if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
       return json(payload);
     } catch (error) {
@@ -378,7 +379,7 @@ export async function handleChat(
             send('delta', { text });
           }
         });
-        const payload = buildAiResponsePayload(result);
+        const payload = buildAiResponsePayload(result, effectiveQuestion);
         if (cacheKey && !result.draft) store.setCached(cacheKey, payload);
         if (payload.a2ui?.length) send('a2ui', { messages: payload.a2ui });
         send('done', payload);

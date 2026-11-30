@@ -494,10 +494,7 @@ export function matchFastPath(question, history = []) {
       const doc = notesById.get('projects');
       const a2ui = buildPortfolioA2ui({ sourceIds: [doc.id], surfacePrefix: 'fast' });
       return {
-        paragraphs: [
-          doc.text,
-          'Ask about any specific project — like TrialSync, 0xbin, Morning, or ClawForge — to dive into its architecture and stack.'
-        ],
+        paragraphs: [doc.text],
         sources: citationsFor([doc]),
         sourceIds: [doc.id],
         mode: 'fast',
@@ -592,7 +589,7 @@ export function buildFallbackAnswer(question, history = []) {
     };
   }
   const sourceIds = docs.map(({ id }) => id);
-  const a2ui = buildPortfolioA2ui({ sourceIds, surfacePrefix: 'fallback' });
+  const a2ui = buildPortfolioA2ui({ sourceIds, question, surfacePrefix: 'fallback' });
   return {
     paragraphs: docs.map(({ text }) => text),
     sources: citationsFor(docs),

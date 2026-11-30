@@ -5,7 +5,7 @@ import {
   sanitizeActionUrl,
   setByPointer,
   validateA2uiMessage
-} from './chat-api/lib/a2ui.js?v=1';
+} from './chat-api/lib/a2ui.js?v=2';
 
 let fieldUid = 0;
 

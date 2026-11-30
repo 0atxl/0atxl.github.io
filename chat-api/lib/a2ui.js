@@ -583,46 +583,13 @@ export function buildContactSurface({
     ];
   }
 
-  const links = Array.isArray(contactDoc?.links)
-    ? contactDoc.links
-    : [
-        { title: 'Email', url: 'mailto:hello@atulk.me' },
-        { title: 'GitHub', url: 'https://github.com/0atxl' },
-        { title: 'LinkedIn', url: 'https://linkedin.com/in/0atxl' },
-        { title: 'X', url: 'https://x.com/0atxl' }
-      ];
-
   const components = [
-    { id: 'root', component: 'Card', child: 'contact_col' },
-    {
-      id: 'contact_col',
-      component: 'Column',
-      children: ['contact_links', 'contact_divider', 'btn_compose']
-    }
-  ];
-
-  const linkIds = [];
-  links.forEach((link, idx) => {
-    const safeUrl = sanitizeActionUrl(link?.url);
-    if (!safeUrl || !link?.title) return;
-    const btnId = toComponentId(`contact_link_${idx}`);
-    linkIds.push(btnId);
-    components.push(...makeOpenUrlButton(btnId, link.title, safeUrl, 'default'));
-  });
-
-  components.splice(2, 0, {
-    id: 'contact_links',
-    component: 'Row',
-    justify: 'start',
-    children: linkIds
-  });
-  components.push({ id: 'contact_divider', component: 'Divider', axis: 'horizontal' });
-  components.push(
+    { id: 'root', component: 'Row', justify: 'start', children: ['btn_compose'] },
     ...makeEventButton('btn_compose', 'Message Atul directly', 'open_message_composer', {
       variant: 'primary',
       userMessage: 'Message Atul directly'
     })
-  );
+  ];
 
   return [
     {
@@ -765,20 +732,8 @@ export function buildProjectsOverviewSurface({
 
   const btnIds = [];
   const components = [
-    { id: 'root', component: 'Card', child: 'projects_col' },
     {
-      id: 'projects_col',
-      component: 'Column',
-      children: ['projects_caption', 'projects_row']
-    },
-    {
-      id: 'projects_caption',
-      component: 'Text',
-      variant: 'caption',
-      text: 'Explore a project'
-    },
-    {
-      id: 'projects_row',
+      id: 'root',
       component: 'Row',
       justify: 'start',
       children: btnIds
@@ -819,29 +774,27 @@ function formatRepoMetaLine(repoMeta) {
   if (repoMeta.language) parts.push(repoMeta.language);
   if (repoMeta.license && repoMeta.license !== 'Not specified') parts.push(repoMeta.license);
   if (typeof repoMeta.stars === 'number' && repoMeta.stars > 0) parts.push(`${repoMeta.stars}★`);
-  if (repoMeta.lastPush) parts.push(`pushed ${repoMeta.lastPush}`);
+  if (repoMeta.lastPush) parts.push(`updated ${repoMeta.lastPush}`);
   return parts.join(' · ');
 }
 
 function buildSingleProjectComponents(prefix, note, repoMeta) {
   const safePrefix = toComponentId(prefix, 'p');
-  const titleId = `${safePrefix}_title`;
   const summaryId = `${safePrefix}_summary`;
   const metaId = `${safePrefix}_meta`;
   const actionsId = `${safePrefix}_actions`;
 
   const metaLine = formatRepoMetaLine(repoMeta);
-  const children = [titleId];
-  const components = [
-    { id: titleId, component: 'Text', variant: 'h5', text: note.title }
-  ];
+  const children = [];
+  const components = [];
 
+  if (note.summary) {
+    children.push(summaryId);
+    components.push({ id: summaryId, component: 'Text', variant: 'body', text: note.summary });
+  }
   if (metaLine) {
     children.push(metaId);
     components.push({ id: metaId, component: 'Text', variant: 'caption', text: metaLine });
-  } else if (note.summary) {
-    children.push(summaryId);
-    components.push({ id: summaryId, component: 'Text', variant: 'caption', text: note.summary });
   }
 
   const actionIds = [];
@@ -849,14 +802,14 @@ function buildSingleProjectComponents(prefix, note, repoMeta) {
   if (demoUrl) {
     const demoBtnId = `${safePrefix}_demo`;
     actionIds.push(demoBtnId);
-    components.push(...makeOpenUrlButton(demoBtnId, 'Demo', demoUrl, 'default'));
+    components.push(...makeOpenUrlButton(demoBtnId, 'Demo', demoUrl, 'borderless'));
   }
 
   const repoUrl = sanitizeActionUrl(note.repo);
   if (repoUrl) {
     const repoBtnId = `${safePrefix}_repo`;
     actionIds.push(repoBtnId);
-    components.push(...makeOpenUrlButton(repoBtnId, 'GitHub', repoUrl, 'default'));
+    components.push(...makeOpenUrlButton(repoBtnId, 'GitHub', repoUrl, 'borderless'));
   }
 
   if (actionIds.length) {
@@ -878,9 +831,10 @@ export function buildProjectCardSurface({
   repoMeta = null
 } = {}) {
   if (!note) return [];
-  const resolvedSurfaceId = surfaceId || makeSurfaceId('project', note.id);
-  const { children, components } = buildSingleProjectComponents(`p_${note.id}`, note, repoMeta);
+  const metaLine = formatRepoMetaLine(repoMeta);
+  if (!metaLine) return [];
 
+  const resolvedSurfaceId = surfaceId || makeSurfaceId('project', note.id);
   return [
     {
       version: A2UI_VERSION,
@@ -889,9 +843,12 @@ export function buildProjectCardSurface({
         catalogId: BASIC_CATALOG_ID,
         sendDataModel: false,
         components: [
-          { id: 'root', component: 'Card', child: 'project_col' },
-          { id: 'project_col', component: 'Column', children },
-          ...components
+          {
+            id: 'root',
+            component: 'Text',
+            variant: 'caption',
+            text: `${note.title} on GitHub: ${metaLine}`
+          }
         ]
       }
     }
@@ -989,6 +946,12 @@ export function buildProfilesSurface({
   ];
 }
 
+const COMPARISON_QUERY_RE = /\b(compare|comparison|versus|vs\.?|difference|differences|differ|side[- ]by[- ]side)\b/i;
+
+export function isComparisonQuery(question) {
+  return COMPARISON_QUERY_RE.test(String(question ?? ''));
+}
+
 export function buildAnswerA2ui({
   sourceIds = [],
   notesById,
@@ -998,6 +961,7 @@ export function buildAnswerA2ui({
   sender = '',
   action = '',
   repoMetaByProjectId = null,
+  question = '',
   surfacePrefix = 's'
 } = {}) {
   const ids = Array.isArray(sourceIds) ? sourceIds : [];
@@ -1052,14 +1016,7 @@ export function buildAnswerA2ui({
     });
   }
 
-  if (ids.includes('profiles') && projectDocs.length === 0) {
-    return buildProfilesSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, 'profiles'),
-      doc: resolveDoc('profiles')
-    });
-  }
-
-  if (projectDocs.length >= 2) {
+  if (projectDocs.length >= 2 && isComparisonQuery(question)) {
     return buildComparisonSurface({
       surfaceId: makeSurfaceId(surfacePrefix, 'compare'),
       notes: projectDocs,
@@ -1067,12 +1024,16 @@ export function buildAnswerA2ui({
     });
   }
 
-  if (projectDocs.length === 1) {
-    return buildProjectCardSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, projectDocs[0].id),
-      note: projectDocs[0],
-      repoMeta: repoMetaByProjectId?.[projectDocs[0].id] ?? null
-    });
+  if (repoMetaByProjectId && projectDocs.length >= 1) {
+    const withMeta = projectDocs.find((doc) => repoMetaByProjectId[doc.id]);
+    if (withMeta) {
+      const card = buildProjectCardSurface({
+        surfaceId: makeSurfaceId(surfacePrefix, withMeta.id),
+        note: withMeta,
+        repoMeta: repoMetaByProjectId[withMeta.id]
+      });
+      return card.length ? card : undefined;
+    }
   }
 
   return undefined;

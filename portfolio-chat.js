@@ -3,15 +3,15 @@ import {
   matchFastPath,
   normalizeCacheKey,
   starterPrompts
-} from './chat-api/lib/knowledge.js?v=10';
+} from './chat-api/lib/knowledge.js?v=11';
 import {
   buildContactSurface,
   buildMessageStatusUpdate,
   collectOpenUrls,
   makeSurfaceId,
   retargetA2uiSurfaceIds
-} from './chat-api/lib/a2ui.js?v=1';
-import { createA2uiProcessor } from './portfolio-a2ui.js?v=1';
+} from './chat-api/lib/a2ui.js?v=2';
+import { createA2uiProcessor } from './portfolio-a2ui.js?v=2';
 
 const launcher = document.querySelector('#portfolio-chat-launcher');
 const panel = document.querySelector('#portfolio-chat');
@@ -25,7 +25,7 @@ const status = document.querySelector('#portfolio-chat-status');
 const phoneLayout = matchMedia('(max-width: 820px), (max-height: 520px) and (pointer: coarse)');
 const visualViewport = window.visualViewport;
 
-const CACHE_PREFIX = 'atulk-chat:v9:';
+const CACHE_PREFIX = 'atulk-chat:v10:';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const INTRO_TEXT = 'Ask about a project, my background, or how to reach me.';
 const DEFAULT_PLACEHOLDER = 'Ask a question...';
