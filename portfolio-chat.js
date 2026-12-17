@@ -299,8 +299,12 @@ async function requestAnswer({ question, actionEnvelope, draft }, callbacks) {
   return response.json();
 }
 
-function recordTurn(question, answer) {
-  const summary = Array.isArray(answer.paragraphs) ? answer.paragraphs.join(' ').slice(0, 500) : '';
+function recordTurn(question, answer, draft = null) {
+  const parts = Array.isArray(answer.paragraphs) ? [answer.paragraphs.join(' ')] : [];
+  if (draft?.message) {
+    parts.push(`[Draft${draft.sender ? ` from ${draft.sender}` : ''}: ${draft.message}]`);
+  }
+  const summary = parts.join(' ').slice(0, 580);
   const sourceIds = Array.isArray(answer.sourceIds) ? answer.sourceIds.slice(0, 4) : [];
   history.push({ q: question, a: summary, sourceIds });
   if (history.length > 10) history.shift();
@@ -390,7 +394,9 @@ function cancelActiveDraft() {
   clearActiveDraft();
   showQuestion('Cancel');
   showStatus();
-  renderFinalAnswer(createAnswerContainer(), { paragraphs: ['Nothing sent.'], sources: [] });
+  const reply = { paragraphs: ['Nothing sent.'], sources: [], sourceIds: [] };
+  renderFinalAnswer(createAnswerContainer(), reply);
+  recordTurn('Cancel', reply);
   log.scrollTop = log.scrollHeight;
 }
 
@@ -459,18 +465,20 @@ async function handleA2uiAction(envelope) {
 
 function finishAnswer(box, question, answer) {
   const hasDraftUpdate = Boolean(answer.draft || answer.sender);
+  const mergedDraft = hasDraftUpdate
+    ? {
+        message: (answer.draft || activeDraft?.message || '').trim(),
+        sender: (answer.sender || activeDraft?.sender || '').trim()
+      }
+    : null;
   renderFinalAnswer(box, hasDraftUpdate ? { paragraphs: answer.paragraphs, sources: [] } : answer);
-  recordTurn(question, answer);
+  recordTurn(question, answer, mergedDraft?.message ? mergedDraft : null);
 
   if (answer.clearDraft) {
     clearActiveDraft();
-  } else if (hasDraftUpdate) {
-    const message = (answer.draft || activeDraft?.message || '').trim();
-    const sender = (answer.sender || activeDraft?.sender || '').trim();
-    if (message) {
-      activeDraft = { message, sender };
-      renderDraftPreview(box, activeDraft);
-    }
+  } else if (mergedDraft?.message) {
+    activeDraft = mergedDraft;
+    renderDraftPreview(box, activeDraft);
   } else if (activeDraft?.message) {
     quickReplies(draftActionButtons(Boolean(activeDraft.sender)));
   }
