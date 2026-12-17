@@ -94,7 +94,23 @@ zoomOut.onclick = () => zoomTo(scale / 1.25);
 zoomIn.onclick = () => zoomTo(scale * 1.25);
 zoomReset.onclick = () => zoomTo(1);
 
-dialog.querySelector('#resume-close').onclick = () => dialog.close();
+async function closeResume() {
+  if (!dialog.open || dialog.classList.contains('closing')) return;
+  if (!reduced.matches) {
+    dialog.classList.add('closing');
+    // Wait for the fade, including when a quick dismissal reverses the entrance.
+    await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+  }
+  dialog.close();
+  dialog.classList.remove('closing');
+}
+
+dialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeResume();
+});
+
+dialog.querySelector('#resume-close').onclick = () => closeResume();
 const contacts = new Map();
 let backgroundClick;
 
@@ -130,7 +146,7 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       backgroundClick &&
       Math.hypot(e.clientX - backgroundClick.clientX, e.clientY - backgroundClick.clientY) < 4
     )
-      dialog.close();
+      closeResume();
     backgroundClick = null;
     contacts.delete(e.pointerId);
     if (!contacts.size) viewport.classList.remove('dragging');
@@ -155,7 +171,7 @@ dialog.addEventListener('keydown', (event) => {
   if (event.key === '0') zoomTo(1);
 });
 dialog.addEventListener('click', (event) => {
-  if (event.target === dialog) dialog.close();
+  if (event.target === dialog) closeResume();
 });
 dialog.addEventListener('close', () => {
   packet?.remove();
