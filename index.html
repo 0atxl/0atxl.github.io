@@ -3,24 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('color-scheme') || localStorage.getItem('theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.querySelector('meta[name="color-scheme"]').content = saved;
+          }
+        } catch (_) {}
+      })();
+    </script>
 
     <meta
       name="google-site-verification"
       content="-v1bkBLXSL4rXKx7Ewr39hzYoZC2g-Wx1xNnwmoPdBI"
     />
-
     <meta
       name="description"
-      content="Atul Kumar - CS Student & Aspiring Research Engineer focusing on NLP, AI Safety, and IoT."
+      content="Atul Kumar — Final-year CSE student building backend systems, concurrent Go services, and applied AI tools."
     />
     <meta
       name="keywords"
-      content="Atul Kumar, Competitive Programming, NLP, AI Research, GitHub Student"
+      content="Atul Kumar, Systems Engineering, Backend, Go, FastAPI, AI, RAG, Competitive Programming, Parul University"
     />
-    <meta property="og:title" content="Atul Kumar | Portfolio" />
+    <meta property="og:title" content="Atul Kumar" />
     <meta
       property="og:description"
-      content="Building the bridge between theoretical AI research and practical tools."
+      content="Final-year CSE student building reliable backend systems, concurrent services, and applied AI tools."
     />
     <meta property="og:url" content="https://atulk.me" />
     <meta property="og:type" content="website" />
@@ -31,938 +41,247 @@
     <meta name="twitter:title" content="Atul Kumar" />
     <meta
       name="twitter:description"
-      content="Building the bridge between theoretical AI research and practical tools."
+      content="Final-year CSE student building reliable backend systems, concurrent services, and applied AI tools."
     />
     <link rel="canonical" href="https://atulk.me" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="./fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
       <style>
-        text { 
-          fill: %23000; 
-          font-family: 'JetBrains Mono', monospace; 
-          font-weight: 900; 
+        text {
+          fill: %23111111;
+          font-family: system-ui, -apple-system, sans-serif;
+          font-weight: 600;
         }
         @media (prefers-color-scheme: dark) {
-          text { fill: %23FFFFFF; }
+          text { fill: %23EDEDEB; }
         }
       </style>
-      <text y='75' x='50' text-anchor='middle' font-size='70'>ΑΩ</text>
+      <text y='72' x='50' text-anchor='middle' font-size='64'>A</text>
     </svg>"
     />
 
-    <style>
-      :root {
-        --text-color: #000000;
-      }
-
-      body {
-        font-family: "JetBrains Mono", monospace;
-        color: var(--text-color);
-        line-height: 1.45;
-        font-size: 16px;
-        padding: 0 20px;
-        margin: 50px auto;
-        max-width: 650px;
-        transition:
-          background-color 0s,
-          color 0s;
-      }
-
-      body.dark-mode {
-        --text-color: #d0d0d0;
-        background: #0f0f0f;
-      }
-
-      #maincontent {
-        max-width: 42em;
-        margin: 15px auto;
-        padding-top: 25px;
-        position: relative;
-        z-index: 1;
-      }
-
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 12px;
-        margin-bottom: 24px;
-      }
-
-      .header-identity {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: 1.45rem;
-        font-weight: 700;
-        line-height: 1.2;
-      }
-
-      .header-sub {
-        margin: 0;
-        font-size: 12px;
-        color: #777;
-      }
-
-      body.dark-mode .header-sub {
-        color: #888;
-      }
-
-      .header h1 .handle {
-        font-size: 13px;
-        font-weight: 400;
-        color: #888;
-        margin-left: 6px;
-      }
-
-      body.dark-mode .header h1 .handle {
-        color: #666;
-      }
-
-      .section-label {
-        font-size: 13px;
-        font-weight: 600;
-        color: #777;
-        margin-top: 30px;
-        margin-bottom: 12px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        letter-spacing: 0.03em;
-      }
-
-      body.dark-mode .section-label {
-        color: #888;
-      }
-
-      .section-label .slash {
-        color: #E5322D;
-        font-weight: 700;
-      }
-
-      .project-list {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        margin: 0 0 20px;
-        padding: 0;
-        list-style: none;
-      }
-
-      .project-item {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .project-header {
-        display: grid;
-        grid-template-columns: 22px minmax(0, auto) minmax(8px, 1fr) auto;
-        align-items: baseline;
-        gap: 8px;
-        font-size: 14.5px;
-      }
-
-      .project-num {
-        font-size: 12px;
-        color: #888;
-      }
-
-      .project-name {
-        font-weight: 600;
-      }
-
-      .leader {
-        position: relative;
-        margin: 0 4px;
-        height: 1px;
-        align-self: center;
-      }
-
-      .leader::before,
-      .leader::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-      }
-
-      .leader::before {
-        border-bottom: 1px dotted currentColor;
-        opacity: 0.25;
-      }
-
-      .leader::after {
-        background: #E5322D;
-        box-shadow: 0 0 5px #E5322D, 0 0 9px #E5322D;
-        transform: scaleX(0);
-        transform-origin: left center;
-        transition: transform 0.32s ease-out;
-      }
-
-      .project-item:is(:hover, :focus-within) .leader::after {
-        transform: scaleX(1);
-      }
-
-      .project-links {
-        display: flex;
-        align-items: baseline;
-        gap: 12px;
-        font-size: 12px;
-        white-space: nowrap;
-      }
-
-      .project-links a {
-        text-decoration: none;
-      }
-
-      .project-links a:is(:hover, :focus-visible) {
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-
-      .project-arrow {
-        display: inline-block;
-        font-size: 13px;
-        opacity: 0.55;
-        transition: transform 0.2s ease, opacity 0.2s ease, color 0.2s ease;
-      }
-
-      .project-links a:is(:hover, :focus-visible) .project-arrow {
-        transform: translate(2px, -2px);
-        opacity: 1;
-        color: #E5322D !important;
-      }
-
-      .project-item:is(:hover, :focus-within) .project-links a:first-child .project-arrow {
-        opacity: 1;
-        color: #E5322D !important;
-        transition-delay: 0.22s;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .leader::after,
-        .project-arrow {
-          transition: none !important;
-        }
-      }
-
-      .project-desc {
-        margin: 0;
-        padding-left: 30px;
-        font-size: 13px;
-        color: #666;
-        line-height: 1.4;
-      }
-
-      body.dark-mode .project-desc {
-        color: #999;
-      }
-
-      .project-stack {
-        margin: 0;
-        padding-left: 30px;
-        font-size: 11.5px;
-        color: #888;
-        letter-spacing: 0.01em;
-      }
-
-      body.dark-mode .project-stack {
-        color: #6f6f6f;
-      }
-
-      @media (max-width: 600px) {
-        .project-desc,
-        .project-stack {
-          padding-left: 0;
-        }
-      }
-
-      .top-links {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 14px;
-        text-align: right;
-        white-space: nowrap;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding-top: 3px;
-      }
-
-      .top-links a,
-      .top-link-btn {
-        text-decoration: none;
-      }
-
-      .top-link-btn {
-        background: none;
-        border: 0;
-        padding: 0;
-        font: inherit;
-        cursor: pointer;
-      }
-
-      a,
-      .top-links a,
-      .top-link-btn,
-      .links a,
-      .theme-toggle {
-        color: var(--text-color) !important;
-        transition: color 0.8s ease !important;
-      }
-
-      body.dark-mode .top-links a,
-      body.dark-mode .top-link-btn {
-        color: #fff;
-      }
-
-      .links {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        font-size: 14px;
-        margin: 15px 0;
-        font-family: "JetBrains Mono", monospace;
-        justify-content: center;
-      }
-
-      .links a {
-        text-decoration: none;
-        cursor: pointer;
-      }
-
-      body.dark-mode .links a {
-        color: #fff;
-      }
-
-      .red-char {
-        color: #E5322D !important;
-      }
-
-      .oval-doodle {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        overflow: visible;
-        z-index: 2;
-      }
-
-      .oval-doodle path {
-        fill: none;
-        stroke: #E5322D;
-        stroke-width: 1.4px;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-dasharray: 1.05;
-        stroke-dashoffset: 1.05;
-        opacity: 0;
-        transition:
-          stroke-dashoffset 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-          opacity 0.15s ease;
-      }
-
-      a:hover .oval-doodle path,
-      button:hover .oval-doodle path,
-      a:focus-visible .oval-doodle path,
-      button:focus-visible .oval-doodle path,
-      .project-item:hover .oval-doodle path {
-        stroke-dashoffset: 0;
-        opacity: 1;
-        transition:
-          stroke-dashoffset 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-          opacity 0.05s ease;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .oval-doodle path {
-          transition: none !important;
-        }
-      }
-
-      .theme-toggle {
-        cursor: pointer;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 14px;
-        background: none;
-        border: none;
-        padding: 0;
-        margin-left: 15px;
-        margin-right: 15px;
-        padding: 2px 0;
-        position: relative;
-        display: inline-block;
-      }
-
-      .toggle-icon {
-        position: relative;
-        z-index: 1;
-        display: inline-block;
-      }
-
-      body.dark-mode .theme-toggle {
-        color: #fff;
-      }
-
-      .footer {
-        margin-top: 50px;
-        font-size: 13px;
-        color: #666;
-        text-align: right;
-      }
-
-      body.dark-mode .footer {
-        color: #999;
-      }
-
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
-
-      a:hover {
-        text-decoration: none;
-      }
-
-      html {
-        scroll-behavior: smooth;
-      }
-
-      a:not([data-scramble]):hover {
-        text-decoration: underline;
-        opacity: 0.8;
-      }
-
-      [data-scramble] {
-        display: inline-block;
-        white-space: nowrap;
-        letter-spacing: 0;
-        font-family: "JetBrains Mono", monospace;
-        position: relative;
-        text-decoration: none !important;
-      }
-
-      .scramble-label {
-        position: relative;
-        z-index: 1;
-        display: inline-block;
-      }
-
-      @media (max-width: 600px) {
-        .header {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-
-        .top-links {
-          text-align: left;
-          margin-top: 10px;
-          flex-wrap: wrap;
-          gap: 10px;
-        }
-
-        .links {
-          justify-content: flex-start;
-        }
-
-        .footer {
-          text-align: left;
-        }
-      }
-
-      #touch-cursor {
-        display: none;
-      }
-
-      @media (pointer: fine) {
-        *,
-        *::before,
-        *::after {
-          cursor: none !important;
-        }
-
-        input,
-        textarea {
-          cursor: text !important;
-        }
-
-        /* Top-layer <dialog> renders above #touch-cursor; restore crisp native pointers inside it */
-        dialog,
-        dialog *,
-        dialog::backdrop {
-          cursor: auto !important;
-        }
-
-        dialog :is(button, a) {
-          cursor: pointer !important;
-        }
-
-        #touch-cursor {
-          display: block;
-          width: 16px;
-          height: 16px;
-          background-color: rgba(150, 150, 150, 0.1);
-          border: 1px solid rgba(125, 125, 125, 0.2);
-          border-radius: 50%;
-          position: fixed;
-          pointer-events: none;
-          top: 0;
-          left: 0;
-          z-index: 9999;
-          backdrop-filter: blur(1.2px) saturate(200%) brightness(0.8);
-          -webkit-backdrop-filter: blur(0.5px) saturate(180%) brightness(1.1);
-          transition:
-            transform 0.08s ease-out,
-            border-color 0.2s ease,
-            background-color 0.2s ease,
-            opacity 0.2s ease;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-          will-change: transform;
-        }
-
-        #touch-cursor.hovering {
-          border-color: #E5322D !important;
-          background-color: rgba(229, 50, 45, 0.08);
-          box-shadow: 0 0 10px rgba(229, 50, 45, 0.25);
-        }
-
-        body.dark-mode #touch-cursor {
-          border: 1px solid rgba(255, 255, 255, 0.5);
-          background-color: rgba(150, 150, 150, 0.6);
-          backdrop-filter: blur(1.2px) saturate(200%) brightness(0.8);
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-        }
-
-        body.dark-mode #touch-cursor.hovering {
-          border-color: #E5322D !important;
-          background-color: rgba(229, 50, 45, 0.18);
-          box-shadow: 0 0 12px rgba(229, 50, 45, 0.35);
-        }
-      }
-    </style>
-
-    <link rel="stylesheet" href="./portfolio-chat.css?v=7" />
-    <link rel="stylesheet" href="./portfolio-resume.css?v=1" />
-    <script type="module" src="./portfolio-chat.js?v=13"></script>
-    <script type="module" src="./portfolio-resume.js?v=1"></script>
+    <link rel="stylesheet" href="./portfolio.css?v=6" />
+    <link rel="stylesheet" href="./portfolio-chat.css?v=9" />
+    <link rel="stylesheet" href="./portfolio-resume.css?v=8" />
+    <script src="./iso-engine.js?v=1"></script>
+    <script type="module" src="./portfolio-figure.js?v=7"></script>
+    <script type="module" src="./portfolio-wanderer.js?v=7"></script>
+    <script type="module" src="./portfolio-chat.js?v=15"></script>
+    <script type="module" src="./portfolio-resume.js?v=6"></script>
     <title>Atul Kumar</title>
   </head>
 
   <body>
-    <!-- Apply saved/system theme early to avoid white flash -->
-    <script>
-      (function () {
-        try {
-          const savedTheme = localStorage.getItem("theme");
-          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
-            document.body.classList.add("dark-mode");
-          }
-        } catch (_) {}
-      })();
-    </script>
-
-    <div id="touch-cursor"></div>
-    <div id="maincontent">
-      <div class="header">
-        <div class="header-identity">
-          <h1>Atul Kumar <span class="handle">/ 0atxl</span></h1>
-          <p class="header-sub">Final-year CS · Vadodara · Systems, AI &amp; Automation</p>
-        </div>
-        <div class="top-links">
+    <main id="maincontent">
+      <header class="site-head">
+        <h1 class="site-name">Atul Kumar</h1>
+        <div class="site-controls">
+          <button
+            id="portfolio-chat-launcher"
+            class="head-btn portfolio-chat-launcher"
+            type="button"
+            aria-label="Ask about my work"
+            aria-expanded="false"
+            aria-controls="portfolio-chat"
+            hidden
+          >Ask</button>
           <button
             id="resume-trigger"
-            class="top-link-btn"
+            class="head-btn"
             type="button"
-            data-scramble="Resume"
-            aria-label="Resume"
+            aria-label="Open resume"
           >Resume</button>
-          <a
-            href="https://linkedin.com/in/0atxl"
-            data-scramble="LinkedIn"
-            aria-label="LinkedIn"
-            target="_blank"
-            rel="noopener noreferrer"
-            >LinkedIn</a
-          >
-          <a
-            href="https://x.com/0atxl"
-            data-scramble="X"
-            aria-label="X"
-            target="_blank"
-            rel="noopener noreferrer"
-            >X</a
-          >
-          <a
-            href="https://github.com/0atxl"
-            data-scramble="GitHub"
-            aria-label="GitHub"
-            target="_blank"
-            rel="noopener noreferrer"
-            >GitHub</a
-          >
-          <a
-            href="mailto:hello@atulk.me"
-            data-scramble="Email"
-            aria-label="Email"
-            >Email</a
-          >
+          <button type="button" id="sound-toggle" aria-pressed="false" aria-label="Sound effects">
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 8h3l5-4v12l-5-4H2Z"/><path class="silent" d="m13 8 4 4m0-4-4 4"/><path class="audible" d="M13 7q3 3 0 6m2-8q5 5 0 10"/>
+            </svg>
+          </button>
           <button
+            id="theme-toggle"
             class="theme-toggle"
-            onclick="toggleTheme()"
-            aria-label="Toggle theme"
-            title="Ctrl+D or T"
+            type="button"
+            aria-label="Toggle color scheme"
+            title="Toggle light/dark (T or Ctrl+D)"
           >
-            <span class="toggle-icon">[ ○ ]</span>
+            <svg class="theme-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.35" />
+              <path id="theme-icon-fill" d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" />
+            </svg>
+            <span class="sr-only" id="theme-toggle-label">Toggle theme</span>
           </button>
         </div>
+      </header>
+      <div class="site-rule">
+        <button class="wanderer-btn" type="button" aria-label="Wave to the little developer" hidden></button>
+        <span class="wanderer-note" role="status"></span>
       </div>
 
-      <p>
-        I'm a CS undergrad building at the intersection of systems, AI, and
-        automation. I focus on turning research and mathematical thinking into
-        performant developer tools and practical software.
-      </p>
-
-      <div class="section-label"><span class="slash">/</span> about</div>
-
-      <ul>
-        <li>Currently based in Vadodara. Grew up in Rourkela, India.</li>
-        <li>Final year Computer Science engineering student.</li>
-        <li>Interested in AI, systems, and applied mathematics.</li>
-        <li>Regularly read research papers and try to implement ideas.</li>
-        <li>Enjoy building small automation tools in Python.</li>
-        <li>
-          Comfortable across web development, DevOps, DSA, and system design.
-        </li>
-        <li>Fast learner and enjoy helping others.</li>
-      </ul>
-
-      <div class="section-label"><span class="slash">/</span> ethos</div>
-
-      <ul>
-        <li>
-          Building is the fastest way to truly understand ideas and learn new
-          stuff.
-        </li>
-        <li>
-          Strong fundamentals in math and systems matter more than short-term
-          trends.
-        </li>
-        <li>Automation saves mental energy for harder problems.</li>
-        <li>Research is valuable only when applied.</li>
-        <li>Small, well-made tools compound over time.</li>
-        <li>Teaching and explaining ideas reinforces learning.</li>
-      </ul>
-
-      <div id="projects" class="section-label"><span class="slash">/</span> building</div>
-
-      <ul class="project-list" role="list" aria-labelledby="projects">
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">01</span>
-            <span class="project-name">0xbin</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://0xbin.app/"
-                aria-label="0xbin demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/0xbin"
-                aria-label="0xbin github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
+      <div class="section-grid">
+        <section class="ed-section about" aria-labelledby="sec-about">
+          <h2 id="sec-about" class="ed-label">About</h2>
+          <div id="figure-stage" class="figure-stage" role="group" aria-label="Miniature computer" hidden></div>
+          <div class="ed-body">
+            <p class="ed-prose">
+              I grew up in Rourkela and I’m finishing my computer science degree at Parul University in Vadodara.
+            </p>
+            <p class="ed-prose">
+              I look for little frustrations people mention online and try to build something that helps, even if I’ll never use it myself.
+            </p>
+            <p class="ed-prose">
+              It’s my favorite way to learn something new. Lately I’ve been using AI to see how far I can take a product idea on my own.
+            </p>
           </div>
-          <p class="project-desc">Encrypted paste sharing with automatic expiry and real-time collaboration.</p>
-          <p class="project-stack">Go · SQLite · React · Client-side encryption</p>
-        </li>
+        </section>
 
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">02</span>
-            <span class="project-name">TrialSync</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://trialsync.atuls.me/"
-                aria-label="TrialSync demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/TrialSync"
-                aria-label="TrialSync github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Clinical-trial eligibility screening with an evidence trail for each match.</p>
-          <p class="project-stack">FastAPI · React · PostgreSQL · LangChain · Gemini</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">03</span>
-            <span class="project-name">Morning</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://morning.atuls.me/"
-                aria-label="Morning demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/morning"
-                aria-label="Morning github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Multilingual voice assistant for reminders, email drafts, and sourced answers.</p>
-          <p class="project-stack">React · TypeScript · Go (Azure) · Deepgram · Groq</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">04</span>
-            <span class="project-name">ClawForge</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://tryclawforge.vercel.app/"
-                aria-label="ClawForge demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/clawforge"
-                aria-label="ClawForge github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Interactive 3D CAD studio with a side-by-side AI inference benchmark.</p>
-          <p class="project-stack">Three.js · Structured CAD streaming · AI benchmarking</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">05</span>
-            <span class="project-name">Subpoena</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://subpoena.vercel.app/"
-                aria-label="Subpoena demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/subpoena"
-                aria-label="Subpoena github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Courtroom-themed GitHub activity summaries and printable rap sheets.</p>
-          <p class="project-stack">GitHub API · Shareable printable cards</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">06</span>
-            <span class="project-name">Stickies</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://getstickies.vercel.app/"
-                aria-label="Stickies website"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Website <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/stickies"
-                aria-label="Stickies github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Native desktop notes that stay at the edge of the screen.</p>
-          <p class="project-stack">Native desktop utility</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">07</span>
-            <span class="project-name">apsis</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://ap-sis.vercel.app/"
-                aria-label="apsis demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/ap-sis"
-                aria-label="apsis github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Simulates Solana payments and recovers the deposits from empty token accounts.</p>
-          <p class="project-stack">Solana Devnet · Transaction simulation</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">08</span>
-            <span class="project-name">Frost</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://getfrost.vercel.app/"
-                aria-label="Frost demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-              <a
-                href="https://github.com/0atxl/frost"
-                aria-label="Frost github"
-                target="_blank"
-                rel="noopener noreferrer"
-                >GitHub <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Linux file manager with a browser interface and an interactive demo.</p>
-          <p class="project-stack">Linux · Local filesystem · Web UI</p>
-        </li>
-
-        <li class="project-item">
-          <div class="project-header">
-            <span class="project-num" aria-hidden="true">09</span>
-            <span class="project-name">DOOR</span>
-            <span class="leader"></span>
-            <div class="project-links">
-              <a
-                href="https://doorprep.vercel.app/"
-                aria-label="DOOR demo"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Demo <span class="project-arrow" aria-hidden="true">↗</span></a
-              >
-            </div>
-          </div>
-          <p class="project-desc">Local-first practice for the GATE CS and DA exams.</p>
-          <p class="project-stack">Local-first web app · GATE CS &amp; DA</p>
-        </li>
-      </ul>
-
-      <div class="section-label"><span class="slash">/</span> stack</div>
-
-      <ul>
-        <li>Languages: Python, C++, TypeScript, Java, GO</li>
-        <li>Built ML systems for healthcare and energy (PyTorch, NLP)</li>
-        <li>Full-stack web apps with TypeScript, React, FastAPI, PostgreSQL</li>
-        <li>Serverless tools and CLI applications (Vercel, Docker)</li>
-        <li>
-          Algorithmic problem solving — 500+ problems across competitive
-          platforms
-        </li>
-      </ul>
-
-      <div class="section-label"><span class="slash">/</span> profiles</div>
-      <div class="links">
-        <a
-          href="https://codeforces.com/profile/0atxl"
-          data-scramble="Codeforces"
-          aria-label="Codeforces"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Codeforces</a
+        <section
+          id="projects"
+          class="ed-section"
+          aria-labelledby="sec-software"
         >
-        •
-        <a
-          href="https://codechef.com/users/atxl"
-          data-scramble="CodeChef"
-          aria-label="CodeChef"
-          target="_blank"
-          rel="noopener noreferrer"
-          >CodeChef</a
+          <h2 id="sec-software" class="ed-label">Software</h2>
+          <div class="ed-body">
+            <ul class="ed-list">
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://trialsync.atuls.me/" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">TrialSync</span><span class="ed-item-desc">trial eligibility checks with evidence</span>
+                </a>
+                <span class="ed-item-meta">
+                  <a class="ed-item-repo" href="https://github.com/0atxl/TrialSync" target="_blank" rel="noopener noreferrer" aria-label="TrialSync GitHub"><span>FastAPI · RAG</span></a>
+                </span>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://faintly.cv" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">faintly.cv</span><span class="ed-item-desc">encrypted notes with live editing</span>
+                </a>
+                <span class="ed-item-meta">
+                  <a class="ed-item-repo" href="https://github.com/0atxl/faintly" target="_blank" rel="noopener noreferrer" aria-label="faintly.cv GitHub"><span>Go</span></a>
+                </span>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://gettimelines.vercel.app/" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">Timelines</span><span class="ed-item-desc">interactive HTML timeline builder</span>
+                </a>
+                <span class="ed-item-meta">
+                  <a class="ed-item-repo" href="https://github.com/0atxl/Timelines" target="_blank" rel="noopener noreferrer" aria-label="Timelines GitHub"><span>TypeScript</span></a>
+                </span>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://morning.atuls.me/" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">Morning</span><span class="ed-item-desc">multilingual voice assistant</span>
+                </a>
+                <span class="ed-item-meta">
+                  <a class="ed-item-repo" href="https://github.com/0atxl/morning" target="_blank" rel="noopener noreferrer" aria-label="Morning GitHub"><span>Go · React</span></a>
+                </span>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://tryclawforge.vercel.app/" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">ClawForge</span><span class="ed-item-desc">3D CAD studio and AI benchmark</span>
+                </a>
+                <span class="ed-item-meta">
+                  <a class="ed-item-repo" href="https://github.com/0atxl/clawforge" target="_blank" rel="noopener noreferrer" aria-label="ClawForge GitHub"><span>Three.js</span></a>
+                </span>
+              </li>
+            </ul>
+
+            <details class="more-projects">
+              <summary class="more-projects-summary">
+                <span>
+                  <span class="ed-item-title">More software</span>
+                </span>
+                <span class="more-projects-caret" aria-hidden="true">+5</span>
+              </summary>
+              <ul class="ed-list more-projects-list">
+                <li class="ed-item">
+                  <a class="ed-item-main" href="https://getfrost.vercel.app/" target="_blank" rel="noopener noreferrer">
+                    <span class="ed-item-title">Frost</span><span class="ed-item-desc">browser-based Linux file manager</span>
+                  </a>
+                  <span class="ed-item-meta">
+                    <a class="ed-item-repo" href="https://github.com/0atxl/frost" target="_blank" rel="noopener noreferrer" aria-label="Frost GitHub"><span>Linux</span></a>
+                  </span>
+                </li>
+                <li class="ed-item">
+                  <a class="ed-item-main" href="https://ap-sis.vercel.app/" target="_blank" rel="noopener noreferrer">
+                    <span class="ed-item-title">apsis</span><span class="ed-item-desc">Solana payments and rent recovery</span>
+                  </a>
+                  <span class="ed-item-meta">
+                    <a class="ed-item-repo" href="https://github.com/0atxl/ap-sis" target="_blank" rel="noopener noreferrer" aria-label="apsis GitHub"><span>Solana</span></a>
+                  </span>
+                </li>
+                <li class="ed-item">
+                  <a class="ed-item-main" href="https://getstickies.vercel.app/" target="_blank" rel="noopener noreferrer">
+                    <span class="ed-item-title">Stickies</span><span class="ed-item-desc">native edge-of-screen desktop notes</span>
+                  </a>
+                  <span class="ed-item-meta">
+                    <a class="ed-item-repo" href="https://github.com/0atxl/stickies" target="_blank" rel="noopener noreferrer" aria-label="Stickies GitHub"><span>Desktop</span></a>
+                  </span>
+                </li>
+                <li class="ed-item">
+                  <a class="ed-item-main" href="https://subpoena.vercel.app/" target="_blank" rel="noopener noreferrer">
+                    <span class="ed-item-title">Subpoena</span><span class="ed-item-desc">courtroom-themed GitHub profiles</span>
+                  </a>
+                  <span class="ed-item-meta">
+                    <a class="ed-item-repo" href="https://github.com/0atxl/subpoena" target="_blank" rel="noopener noreferrer" aria-label="Subpoena GitHub"><span>GitHub API</span></a>
+                  </span>
+                </li>
+                <li class="ed-item">
+                  <a class="ed-item-main" href="https://doorprep.vercel.app/" target="_blank" rel="noopener noreferrer">
+                    <span class="ed-item-title">DOOR</span><span class="ed-item-desc">local-first GATE CS and DA practice</span>
+                  </a>
+                  <span class="ed-item-meta">
+                    <span>Web</span>
+                  </span>
+                </li>
+              </ul>
+            </details>
+          </div>
+        </section>
+
+        <section
+          class="ed-section"
+          aria-labelledby="sec-elsewhere"
         >
-        •
-        <a
-          href="https://leetcode.com/u/0atxl"
-          data-scramble="LeetCode"
-          aria-label="LeetCode"
-          target="_blank"
-          rel="noopener noreferrer"
-          >LeetCode</a
-        >
-        •
-        <a
-          href="https://www.hackerrank.com/0atxl"
-          data-scramble="HackerRank"
-          aria-label="HackerRank"
-          target="_blank"
-          rel="noopener noreferrer"
-          >HackerRank</a
-        >
+          <h2 id="sec-elsewhere" class="ed-label">Elsewhere</h2>
+          <div class="ed-body">
+            <ul class="ed-list">
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://github.com/0atxl" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">GitHub</span><span class="ed-item-desc">@0atxl</span>
+                </a>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://linkedin.com/in/0atxl" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">LinkedIn</span><span class="ed-item-desc">/in/0atxl</span>
+                </a>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://x.com/0atxl" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">X</span><span class="ed-item-desc">@0atxl</span>
+                </a>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="mailto:hello@atulk.me">
+                  <span class="ed-item-title">Email</span><span class="ed-item-desc">hello@atulk.me</span>
+                </a>
+              </li>
+              <li class="ed-item">
+                <a class="ed-item-main" href="https://leetcode.com/u/0atxl" target="_blank" rel="noopener noreferrer">
+                  <span class="ed-item-title">LeetCode</span><span class="ed-item-desc">@0atxl</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </section>
       </div>
 
-      <div class="footer">Nov '26</div>
-    </div>
-
-    <button
-      id="portfolio-chat-launcher"
-      class="portfolio-chat-launcher"
-      type="button"
-      aria-expanded="false"
-      aria-controls="portfolio-chat"
-      hidden
-    ><span class="portfolio-chat-mark" aria-hidden="true">&gt;</span> Ask about my work</button>
+      <footer class="site-footer">
+        <span>Vadodara, India</span>
+        <time id="local-time" aria-label="Local time in Vadodara"></time>
+      </footer>
+    </main>
 
     <aside
       id="portfolio-chat"
@@ -973,492 +292,148 @@
       hidden
     >
       <div class="portfolio-chat-header">
-        <h2 id="portfolio-chat-title"><span class="portfolio-chat-mark" aria-hidden="true">/</span> Ask about my work</h2>
+        <h2 id="portfolio-chat-title"><span class="portfolio-chat-dot" aria-hidden="true"></span>Atul’s assistant</h2>
         <div class="portfolio-chat-actions">
           <button id="portfolio-chat-clear" class="portfolio-chat-clear" type="button" hidden>Clear</button>
           <button id="portfolio-chat-close" class="portfolio-chat-close" type="button" aria-label="Close chat">×</button>
         </div>
       </div>
       <div id="portfolio-chat-log" class="portfolio-chat-log" role="log" aria-label="Conversation">
-        <p class="portfolio-chat-intro">Ask about a project, my background, or how to reach me.</p>
+        <p class="portfolio-chat-intro">Ask me about Atul’s work, or leave him a message.</p>
       </div>
       <p id="portfolio-chat-status" class="portfolio-chat-status" role="status" hidden></p>
       <form id="portfolio-chat-form" class="portfolio-chat-form">
-        <span class="portfolio-chat-mark" aria-hidden="true">&gt;</span>
-        <input id="portfolio-chat-question" type="text" aria-label="Ask a question" placeholder="Ask a question..." maxlength="400" autocomplete="off" required />
-        <button id="portfolio-chat-send" type="submit">Send</button>
+        <textarea id="portfolio-chat-question" rows="1" aria-label="Chat with Atul’s assistant" placeholder="Ask a question…" maxlength="400" autocomplete="off" required></textarea>
+        <button id="portfolio-chat-send" type="submit" aria-label="Send reply">
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 15V3m-5 5 5-5 5 5" />
+          </svg>
+        </button>
       </form>
     </aside>
 
-    <dialog
-      id="resume-dialog"
-      class="resume-dialog"
-      closedby="any"
-      aria-labelledby="resume-dialog-title"
-      data-resume-href="./resume.pdf"
-      data-resume-filename="Atul-Kumar-Resume.pdf"
-    >
-      <div id="resume-stage" class="resume-stage">
-        <button id="resume-close" class="resume-close" type="button" aria-label="Close resume">×</button>
-        <div class="resume-stack-back" aria-hidden="true"></div>
-        <div class="resume-stack-mid" aria-hidden="true"></div>
-        <button id="resume-copy-tab" class="resume-copy-tab" type="button" autofocus>
-          <svg class="resume-clip-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-          </svg>
-          <span class="resume-copy-label">take a copy</span>
-        </button>
-
-        <article id="resume-sheet" class="resume-sheet">
-          <div id="resume-sheet-inner" class="resume-sheet-inner">
-            <header class="resume-doc-head">
-              <div>
-                <h1 id="resume-dialog-title" class="resume-doc-title">Atul Kumar</h1>
-                <p class="resume-doc-role">Computer Science Engineering · Systems, AI &amp; Automation</p>
-                <div class="resume-doc-meta">
-                  <span>hello@atulk.me</span>
-                  <span>atulk.me</span>
-                  <span>github.com/0atxl</span>
-                  <span>linkedin.com/in/0atxl</span>
-                </div>
-              </div>
-            </header>
-
-            <section class="resume-doc-section">
-              <h2 class="resume-doc-heading"><span>/</span> Education</h2>
-              <div class="resume-doc-row">
-                <strong>Computer Science Engineering (Final Year)</strong>
-                <span>Vadodara, India</span>
-              </div>
-              <p class="resume-doc-note">Focus on systems, applied AI/ML, automation, and applied mathematics. Grew up in Rourkela.</p>
-            </section>
-
-            <section class="resume-doc-section">
-              <h2 class="resume-doc-heading"><span>/</span> Selected Projects</h2>
-              <ul class="resume-doc-list">
-                <li>
-                  <div class="resume-doc-proj-head">
-                    <strong>0xbin</strong>
-                    <span class="resume-doc-proj-stack">Go · SQLite · React</span>
-                  </div>
-                  <p class="resume-doc-proj-desc">Open-source encrypted paste sharing with auto-expiry, burn-after-read, and real-time collaboration.</p>
-                </li>
-                <li>
-                  <div class="resume-doc-proj-head">
-                    <strong>TrialSync</strong>
-                    <span class="resume-doc-proj-stack">FastAPI · React · PostgreSQL · LangChain · Gemini</span>
-                  </div>
-                  <p class="resume-doc-proj-desc">Clinical-trial patient eligibility screening producing structured summaries with criterion-level evidence trails.</p>
-                </li>
-                <li>
-                  <div class="resume-doc-proj-head">
-                    <strong>Morning</strong>
-                    <span class="resume-doc-proj-stack">React · TS · Go (Azure) · Deepgram · Groq · MCP</span>
-                  </div>
-                  <p class="resume-doc-proj-desc">Multilingual browser voice assistant for reminders, editable email drafts, and sourced read-only lookups.</p>
-                </li>
-                <li>
-                  <div class="resume-doc-proj-head">
-                    <strong>ClawForge</strong>
-                    <span class="resume-doc-proj-stack">Three.js · CAD Streaming · AI Benchmark</span>
-                  </div>
-                  <p class="resume-doc-proj-desc">Interactive 3D CAD studio with exploded views, cutaways, and side-by-side inference throughput benchmarking.</p>
-                </li>
-                <li>
-                  <div class="resume-doc-proj-head">
-                    <strong>apsis · Frost · Subpoena · Stickies · DOOR</strong>
-                    <span class="resume-doc-proj-stack">Solana · Linux · Web · Desktop</span>
-                  </div>
-                  <p class="resume-doc-proj-desc">Solana payment simulator with rent recovery, Linux browser file manager, GitHub rap sheets, desktop notes, and GATE prep.</p>
-                </li>
-              </ul>
-            </section>
-
-            <section class="resume-doc-section">
-              <h2 class="resume-doc-heading"><span>/</span> Stack &amp; Problem Solving</h2>
-              <p class="resume-doc-note"><strong>Languages:</strong> Python, C++, TypeScript, Java, Go</p>
-              <p class="resume-doc-note"><strong>Systems &amp; AI:</strong> PyTorch, NLP, healthcare &amp; energy ML, FastAPI, React, PostgreSQL, Docker, Vercel, DevOps, System Design</p>
-              <p class="resume-doc-note"><strong>Competitive Programming:</strong> 500+ algorithmic problems solved across Codeforces, CodeChef, LeetCode, and HackerRank.</p>
-            </section>
-          </div>
-        </article>
+    <dialog id="resume-dialog" closedby="any" aria-label="Atul Kumar’s résumé">
+      <button type="button" id="resume-close" aria-label="Close résumé">×</button>
+      <div class="resume-viewport" tabindex="0" autofocus aria-label="Résumé. Double-click or use plus and minus to zoom. Escape to close.">
+        <div id="resume-sheet">
+          <p role="status">Loading résumé…</p>
+          <canvas hidden aria-label="Atul Kumar’s résumé. Use Keep a copy for the original PDF."></canvas>
+        </div>
+      </div>
+      <div class="resume-tools">
+        <button type="button" aria-label="Zoom out" data-zoom="out">−</button>
+        <button type="button" aria-label="Reset zoom" data-zoom="reset">100%</button>
+        <button type="button" aria-label="Zoom in" data-zoom="in">+</button>
+        <a id="resume-copy-tab" download="Atul_Kumar_Resume.pdf" href="./resume.pdf"><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m-3-3 3 3 3-3M2 11v3h12v-3"/></svg>Keep a copy</a>
       </div>
     </dialog>
 
     <script>
-      const savedTheme = localStorage.getItem("theme");
-      if (savedTheme === "dark") {
-        document.body.classList.add("dark-mode");
-      } else if (savedTheme === "light") {
-        document.body.classList.remove("dark-mode");
-      }
-      updateToggleIcon();
+      (function () {
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        const toggleBtn = document.getElementById('theme-toggle');
+        const toggleLabel = document.getElementById('theme-toggle-label');
+        const osDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let activeTransition;
 
-      let activePortfolioTransition;
-      let nextThemeIsDark = document.body.classList.contains("dark-mode");
-      const reducePortfolioMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-      async function runPortfolioTransition(className, update, origin) {
-        if (!document.startViewTransition || reducePortfolioMotion.matches) {
-          update();
-          return;
-        }
-
-        while (activePortfolioTransition) {
-          activePortfolioTransition.skipTransition();
-          await activePortfolioTransition.finished.catch(() => {});
-        }
-
-        const root = document.documentElement;
-        root.classList.add(className);
-        if (origin) root.style.setProperty("--portfolio-theme-origin", origin);
-        const transition = document.startViewTransition(update);
-        activePortfolioTransition = transition;
-        try {
-          await transition.finished;
-        } finally {
-          root.classList.remove(className);
-          if (origin) root.style.removeProperty("--portfolio-theme-origin");
-          activePortfolioTransition = undefined;
-        }
-      }
-
-      function toggleTheme() {
-        nextThemeIsDark = !nextThemeIsDark;
-        const dark = nextThemeIsDark;
-        const rect = document.querySelector(".theme-toggle").getBoundingClientRect();
-        const x = Math.max(0, Math.min(innerWidth, rect.left + rect.width / 2));
-        const y = Math.max(0, Math.min(innerHeight, rect.top + rect.height / 2));
-
-        runPortfolioTransition(dark ? "portfolio-theme-dark" : "portfolio-theme-light", () => {
-          document.body.classList.toggle("dark-mode", dark);
+        function getStoredScheme() {
           try {
-            localStorage.setItem("theme", dark ? "dark" : "light");
+            const v = localStorage.getItem('color-scheme') || localStorage.getItem('theme');
+            return v === 'light' || v === 'dark' ? v : null;
           } catch {
-            // The theme still works for the current page if storage is unavailable.
+            return null;
           }
-          updateToggleIcon();
-        }, `${x}px ${y}px`).then(() => {
-          if (!reducePortfolioMotion.matches) triggerAllScramble();
+        }
+
+        function resolvedScheme() {
+          return getStoredScheme() || (osDarkQuery.matches ? 'dark' : 'light');
+        }
+
+        function syncThemeDom(scheme = resolvedScheme(), stored = getStoredScheme()) {
+          if (meta) meta.content = stored || 'light dark';
+          document.body.classList.toggle('dark-mode', scheme === 'dark');
+          if (toggleLabel) {
+            toggleLabel.textContent = scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+          }
+          if (toggleBtn) {
+            toggleBtn.setAttribute(
+              'aria-label',
+              scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+            );
+          }
+        }
+
+        async function runPortfolioTransition(className, update) {
+          if (!document.startViewTransition || reduceMotion.matches) {
+            update();
+            return;
+          }
+          while (activeTransition) {
+            activeTransition.skipTransition();
+            await activeTransition.finished.catch(() => {});
+          }
+          const root = document.documentElement;
+          root.classList.add(className);
+          const transition = document.startViewTransition(update);
+          activeTransition = transition;
+          try {
+            await transition.finished;
+          } finally {
+            root.classList.remove(className);
+            activeTransition = undefined;
+          }
+        }
+
+        let themeTimer;
+        function toggleTheme() {
+          const target = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+          document.documentElement.classList.add('portfolio-theme-change');
+          clearTimeout(themeTimer);
+          themeTimer=setTimeout(()=>document.documentElement.classList.remove('portfolio-theme-change'),240);
+          {
+            const followsSystem = target === (osDarkQuery.matches ? 'dark' : 'light');
+            try {
+              localStorage.removeItem('theme');
+              if (followsSystem) localStorage.removeItem('color-scheme');
+              else localStorage.setItem('color-scheme', target);
+            } catch {}
+            syncThemeDom(target, followsSystem ? null : target);
+          }
+        }
+
+        window.runPortfolioTransition = runPortfolioTransition;
+        window.toggleTheme = toggleTheme;
+
+        const clock = document.getElementById('local-time');
+        const localTime = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit'
         });
-      }
+        function updateClock() {
+          clock.dateTime = new Date().toISOString();
+          clock.textContent = localTime.format(new Date()) + ' IST';
+        }
+        updateClock();
+        setInterval(updateClock, 30000);
 
-      function updateToggleIcon() {
-        const isDark = document.body.classList.contains("dark-mode");
-        document.querySelectorAll(".theme-toggle .toggle-icon").forEach((icon) => {
-          icon.textContent = isDark ? "[ ● ]" : "[ ○ ]";
+        syncThemeDom();
+        toggleBtn?.addEventListener('click', toggleTheme);
+        osDarkQuery.addEventListener?.('change', () => {
+          if (!getStoredScheme()) syncThemeDom();
         });
-      }
-
-      updateToggleIcon();
-      document.addEventListener("DOMContentLoaded", updateToggleIcon);
-
-      function triggerAllScramble() {
-        document.querySelectorAll("[data-scramble]").forEach((el, index) => {
-          if (el.scrambleInstance) {
-            setTimeout(() => {
-              el.scrambleInstance.scramble();
-            }, index * 50);
-          }
-        });
-      }
-
-      // Scramble animation
-      class ScrambleText {
-        constructor(element) {
-          this.element = element;
-          this.originalText = element.dataset.scramble || element.textContent.trim();
-          this.chars =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*";
-          this.isAnimating = false;
-          this.intervalId = null;
-
-          let label = element.querySelector(".scramble-label");
-          if (!label) {
-            label = document.createElement("span");
-            label.className = "scramble-label";
-            label.textContent = this.originalText;
-            const existingSvg = element.querySelector(".oval-doodle");
-            element.innerHTML = "";
-            element.appendChild(label);
-            if (existingSvg) element.appendChild(existingSvg);
-          }
-          this.label = label;
-
-          element.addEventListener("mouseenter", () => this.scramble());
-          element.addEventListener("mouseleave", () => this.reset());
-        }
-
-        scramble() {
-          if (this.isAnimating) return;
-
-          const rect = this.element.getBoundingClientRect();
-          if (!rect.width) return;
-          this.element.style.width = `${rect.width}px`;
-
-          this.isAnimating = true;
-
-          let iterations = 0;
-          const maxIterations = 15;
-          const speed = 100;
-
-          this.intervalId = setInterval(() => {
-            this.label.innerHTML = this.originalText
-              .split("")
-              .map((char, index) => {
-                if (char === " ") return " ";
-
-                if (iterations > index * 1.5) {
-                  return char;
-                }
-
-                const randomChar =
-                  this.chars[Math.floor(Math.random() * this.chars.length)];
-                const isRed = Math.random() < 0.3;
-
-                return `<span class="${isRed ? "red-char" : ""}">${randomChar}</span>`;
-              })
-              .join("");
-
-            iterations++;
-
-            if (iterations >= maxIterations) {
-              clearInterval(this.intervalId);
-              this.label.textContent = this.originalText;
-              this.isAnimating = false;
-            }
-          }, speed);
-        }
-
-        reset() {
-          if (this.intervalId) {
-            clearInterval(this.intervalId);
-            this.intervalId = null;
-          }
-          this.isAnimating = false;
-          this.label.textContent = this.originalText;
-          this.element.style.width = "auto";
-        }
-      }
-
-      function generateOvalDoodlePath(w, h, seed = 1) {
-        const padX = Math.max(7, Math.min(12, w * 0.08));
-        const padY = Math.max(5, Math.min(8, h * 0.2));
-
-        const cx = w / 2;
-        const cy = h / 2;
-        const rx = (w / 2) + padX;
-        const ry = (h / 2) + padY;
-
-        const aspect = w / Math.max(h, 1);
-        const n = aspect > 2.5 ? 2.65 : (aspect > 1.4 ? 2.35 : 2.1);
-
-        function rand(offset) {
-          const s = Math.sin(seed * 4127.31 + offset * 7919.17) * 43758.5453;
-          return s - Math.floor(s);
-        }
-
-        const baseSteps = 10;
-        const overlapSteps = 2;
-        const totalSteps = baseSteps + overlapSteps;
-        const startAngle = -Math.PI * 0.72;
-        const pts = [];
-
-        for (let i = 0; i <= totalSteps; i++) {
-          const angle = startAngle + (i / baseSteps) * (Math.PI * 2);
-
-          const cosA = Math.cos(angle);
-          const sinA = Math.sin(angle);
-          const signCos = Math.sign(cosA) || 1;
-          const signSin = Math.sign(sinA) || 1;
-
-          const jitterR = (rand(i * 4) - 0.5) * 1.8;
-          const jitterY = (rand(i * 4 + 1) - 0.5) * 1.4;
-          const flare = i >= baseSteps ? (i - baseSteps + 1) * 1.6 : 0;
-
-          const curRx = rx + jitterR + flare;
-          const curRy = ry + (jitterR * 0.5) + flare;
-
-          const rawX = signCos * curRx * Math.pow(Math.abs(cosA), 2 / n);
-          const rawY = signSin * curRy * Math.pow(Math.abs(sinA), 2 / n);
-
-          const tilt = (rand(99) - 0.5) * 0.035;
-          const rotX = rawX * Math.cos(tilt) - rawY * Math.sin(tilt);
-          const rotY = rawX * Math.sin(tilt) + rawY * Math.cos(tilt);
-
-          const x = cx + rotX;
-          const y = cy + rotY + jitterY;
-          pts.push({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
-        }
-
-        let d = `M ${pts[0].x} ${pts[0].y}`;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const p0 = pts[Math.max(0, i - 1)];
-          const p1 = pts[i];
-          const p2 = pts[i + 1];
-          const p3 = pts[Math.min(pts.length - 1, i + 2)];
-
-          const cp1x = p1.x + (p2.x - p0.x) / 6;
-          const cp1y = p1.y + (p2.y - p0.y) / 6;
-          const cp2x = p2.x - (p3.x - p1.x) / 6;
-          const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-          d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x} ${p2.y}`;
-        }
-        return d;
-      }
-
-      function attachOvalDoodles() {
-        const targets = document.querySelectorAll("[data-scramble], .theme-toggle");
-        targets.forEach((el, index) => {
-          let svg = el.querySelector(".oval-doodle");
-          if (!svg) {
-            svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-            svg.setAttribute("class", "oval-doodle");
-            svg.setAttribute("aria-hidden", "true");
-            el.appendChild(svg);
-          }
-
-          const rect = el.getBoundingClientRect();
-          const w = Math.round(rect.width) || 40;
-          const h = Math.round(rect.height) || 20;
-
-          let path = svg.querySelector("path");
-          if (!path) {
-            path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-            path.setAttribute("pathLength", "1");
-            svg.appendChild(path);
-          }
-
-          const d = generateOvalDoodlePath(w, h, index + 1);
-          path.setAttribute("d", d);
-        });
-      }
-
-      // Initialize scramble and doodles for all links
-      document.addEventListener("DOMContentLoaded", () => {
-        const observerOptions = {
-          threshold: 0.5,
-          rootMargin: "0px",
-        };
-
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting && !entry.target.dataset.hasAnimated) {
-              const scrambler = entry.target.scrambleInstance;
-              if (scrambler) {
-                scrambler.scramble();
-                entry.target.dataset.hasAnimated = "true";
-              }
-            }
-          });
-        }, observerOptions);
-
-        document.querySelectorAll("[data-scramble]").forEach((el) => {
-          const instance = new ScrambleText(el);
-          el.scrambleInstance = instance;
-          observer.observe(el);
+        window.addEventListener('storage', (e) => {
+          if (e.key === 'color-scheme' || e.key === 'theme') syncThemeDom();
         });
 
-        attachOvalDoodles();
-        if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(attachOvalDoodles);
-        }
-      });
-
-      let resizeTimeout;
-      window.addEventListener("resize", () => {
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(attachOvalDoodles, 150);
-      });
-
-      // Keyboard shortcuts: Ctrl+D or T
-      document.addEventListener("keydown", (e) => {
-        if (
-          (e.key === "d" && (e.ctrlKey || e.metaKey)) ||
-          e.key === "t" ||
-          e.key === "T"
-        ) {
-          const tag = document.activeElement
-            ? document.activeElement.tagName.toLowerCase()
-            : "";
-          if (tag === "input" || tag === "textarea") return;
-          e.preventDefault();
-          toggleTheme();
-        }
-      });
-
-      const touchCursor = document.getElementById("touch-cursor");
-      let isHovering = false;
-      let isMouseDown = false;
-      let lastX = -100;
-      let lastY = -100;
-
-      function updateCursorPosition() {
-        let currentScale = 1;
-        if (isHovering && isMouseDown) {
-          currentScale = 1.25;
-        } else if (isHovering) {
-          currentScale = 1.45; // Refined subtle enlargement
-        } else if (isMouseDown) {
-          currentScale = 1.25;
-        }
-
-        touchCursor.style.transform = `translate3d(${lastX - 8}px, ${lastY - 8}px, 0) scale(${currentScale})`;
-      }
-
-      document.addEventListener("mousemove", (e) => {
-        lastX = e.clientX;
-        lastY = e.clientY;
-        requestAnimationFrame(updateCursorPosition);
-      });
-
-      document.addEventListener("mousedown", () => {
-        isMouseDown = true;
-        updateCursorPosition();
-      });
-
-      document.addEventListener("mouseup", () => {
-        isMouseDown = false;
-        updateCursorPosition();
-      });
-
-      document.addEventListener("mouseleave", () => {
-        touchCursor.style.opacity = "0";
-      });
-
-      document.addEventListener("mouseenter", () => {
-        touchCursor.style.opacity = "1";
-      });
-
-      // Red circle enlargement on interactive hover (delegated for dynamic chat/dialog controls)
-      // and hide custom circle over text inputs so the native I-beam caret stays unobstructed.
-      let cursorOverInput = false;
-
-      document.addEventListener("mouseover", (e) => {
-        const target = e.target;
-        if (!(target instanceof Element)) return;
-        const hideCustom = Boolean(target.closest("input, textarea, dialog"));
-        if (hideCustom !== cursorOverInput) {
-          cursorOverInput = hideCustom;
-          touchCursor.style.opacity = cursorOverInput ? "0" : "1";
-        }
-        const interactive = !cursorOverInput && Boolean(target.closest("a, button, [data-scramble]"));
-        if (interactive !== isHovering) {
-          isHovering = interactive;
-          touchCursor.classList.toggle("hovering", isHovering);
-          updateCursorPosition();
-        }
-      });
-
-      document.addEventListener("mouseout", (e) => {
-        if (!e.relatedTarget) {
-          cursorOverInput = false;
-          isHovering = false;
-          touchCursor.classList.remove("hovering");
-          touchCursor.style.opacity = "0";
-        }
-      });
+        document.addEventListener('keydown', (e) => {
+          if ((e.key === 'd' && (e.ctrlKey || e.metaKey)) || e.key === 't' || e.key === 'T') {
+            const tag = document.activeElement?.tagName?.toLowerCase() || '';
+            if (tag === 'input' || tag === 'textarea' || e.repeat || e.altKey) return;
+            e.preventDefault();
+            toggleTheme();
+          }
+        });
+      })();
     </script>
   </body>
 </html>

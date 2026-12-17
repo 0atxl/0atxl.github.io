@@ -3,12 +3,10 @@ import {
   matchFastPath,
   normalizeCacheKey,
   starterPrompts
-} from './chat-api/lib/knowledge.js?v=11';
+} from './chat-api/lib/knowledge.js?v=13';
+import { advanceDraft, startDraft } from './chat-api/lib/compose.js';
 import {
-  buildContactSurface,
-  buildMessageStatusUpdate,
   collectOpenUrls,
-  makeSurfaceId,
   retargetA2uiSurfaceIds
 } from './chat-api/lib/a2ui.js?v=2';
 import { createA2uiProcessor } from './portfolio-a2ui.js?v=2';
@@ -25,15 +23,11 @@ const status = document.querySelector('#portfolio-chat-status');
 const phoneLayout = matchMedia('(max-width: 820px), (max-height: 520px) and (pointer: coarse)');
 const visualViewport = window.visualViewport;
 
-const CACHE_PREFIX = 'atulk-chat:v10:';
+const CACHE_PREFIX = 'atulk-chat:v11:';
 const CACHE_TTL_MS = 30 * 60 * 1000;
-const INTRO_TEXT = 'Ask about a project, my background, or how to reach me.';
-const DEFAULT_PLACEHOLDER = 'Ask a question...';
+const INTRO_TEXT = log.querySelector('.portfolio-chat-intro').textContent;
+const DEFAULT_PLACEHOLDER = questionInput.placeholder;
 const DEFAULT_MAX_LENGTH = 400;
-const YES_REPLY = /^(?:(?:y|yes|yeah|yep|yup)(?:,?\s+(?:please|sure|ok|okay|go ahead))?|sure(?:\s+thing)?|ok|okay|please|go ahead|let'?s do it|do it|send a message|message him|message atul|i(?:'d| would) like to)[.!,\s]*$/i;
-const SEND_CONFIRM_REPLY = /^(?:send|send it|send message|confirm)[.!,\s]*$/i;
-const NO_REPLY = /^(?:n|no|nah|nope|no thanks|not now|never\s*mind|cancel)[.!,\s]*$/i;
-const CANCEL_REPLY = /^(?:cancel|stop|never\s*mind|exit|quit)[.!,\s]*$/i;
 const history = [];
 let chatOpen = false;
 let restingHeight = 0;
@@ -41,7 +35,7 @@ let restingWidth = 0;
 let suggestionsEl = null;
 let activeInlineActionsEl = null;
 let clientSurfaceTurn = 0;
-const messageFlow = { step: null, message: '', sender: '', fromDraft: false, activeSurfaceId: '' };
+let messageFlow = null;
 const a2ui = createA2uiProcessor({ onAction: handleA2uiAction });
 
 function isScrolledNearEnd() {
@@ -131,11 +125,7 @@ function writeClientCache(key, value) {
 function showQuestion(question) {
   const line = document.createElement('p');
   line.className = 'portfolio-chat-question';
-  const mark = document.createElement('span');
-  mark.className = 'portfolio-chat-mark';
-  mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = '> ';
-  line.append(mark, question);
+  line.textContent = question;
   log.append(line);
   updateClearVisibility();
 }
@@ -376,196 +366,67 @@ function clearInlineActions() {
 }
 
 function resetMessageFlow() {
-  messageFlow.step = null;
-  messageFlow.message = '';
-  messageFlow.sender = '';
-  messageFlow.fromDraft = false;
-  messageFlow.activeSurfaceId = '';
+  messageFlow = null;
   questionInput.placeholder = DEFAULT_PLACEHOLDER;
   questionInput.maxLength = DEFAULT_MAX_LENGTH;
   clearInlineActions();
 }
 
-function appendInlineActions(actions) {
+function quickReplies(labels) {
   clearInlineActions();
   const group = document.createElement('div');
   group.className = 'portfolio-chat-inline-actions';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'Quick replies');
-
-  for (const action of actions) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'portfolio-chat-chip';
-    btn.textContent = action.label;
-    btn.addEventListener('click', () => {
-      if (submit.disabled) return;
-      action.onClick();
-    });
-    group.append(btn);
+  for (const label of labels) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'portfolio-chat-chip';
+    button.textContent = label;
+    button.addEventListener('click', () => askQuestion(label));
+    group.append(button);
   }
-
   activeInlineActionsEl = group;
   log.append(group);
+}
+
+// The same text field handles regular questions, AI-generated drafts and direct notes.
+function presentDraft(state, box = createAnswerContainer(), { justTyped = false } = {}) {
+  messageFlow = state;
+  const { step, message, sender, prefill } = state;
+  const writing = step === 'message';
+  const naming = step === 'name';
+  questionInput.maxLength = writing ? 1000 : naming ? 160 : DEFAULT_MAX_LENGTH;
+  questionInput.placeholder = writing ? 'Your note to Atul…' : naming ? 'Name and optional contact…' : 'Send it, edit or cancel…';
+  questionInput.value = prefill || '';
+  const prompt = writing
+    ? (prefill ? 'Edit your note below. You’ll see it again before it goes out.' : 'What would you like to tell Atul? I’ll show you the note before sending it.')
+    : naming ? 'Who’s it from? Include an email or handle if you’d like a reply.' : 'Send this to Atul? You can also type “edit” or “cancel”.';
+  box.replaceChildren();
+  if (message && !(naming && justTyped)) {
+    const preview = document.createElement('blockquote');
+    const byline = document.createElement('small');
+    byline.textContent = sender ? `From ${sender}` : 'Draft for Atul';
+    preview.append(byline, document.createTextNode(message));
+    box.append(preview);
+  }
+  const line = document.createElement('p');
+  line.textContent = prompt;
+  box.append(line);
+  quickReplies(writing ? ['Cancel'] : naming ? ['Edit', 'Cancel'] : ['Send it', 'Edit', 'Change name', 'Cancel']);
   log.scrollTop = log.scrollHeight;
-}
-
-function replyLocal(paragraphs, sources = []) {
-  const box = createAnswerContainer();
-  renderFinalAnswer(box, { paragraphs, sources });
-  return box;
-}
-
-function cancelMessageFlow({ echo = false } = {}) {
-  if (echo) showQuestion('Cancel');
-  resetMessageFlow();
-  replyLocal(['Message cancelled. Ask me anything else about Atul.']);
-}
-
-function enterMessageStep({ promptBot = true, initialMessage = '', preserveSender = false } = {}) {
-  messageFlow.step = 'message';
-  messageFlow.message = '';
-  if (!preserveSender) messageFlow.sender = '';
-  messageFlow.fromDraft = false;
-  questionInput.placeholder = 'Type your message for Atul...';
-  questionInput.maxLength = 1000;
-  if (initialMessage) {
-    questionInput.value = initialMessage;
-  }
-  if (promptBot) {
-    replyLocal([
-      initialMessage
-        ? 'Edit the draft below and press Send when ready.'
-        : 'Sure — what would you like to send Atul? (Type cancel anytime to stop.)'
-    ]);
-  }
-  appendInlineActions([{ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }]);
   questionInput.focus({ preventScroll: true });
 }
 
-function enterNameStep({ promptBot = false, fromDraft = false } = {}) {
-  messageFlow.step = 'name';
-  messageFlow.fromDraft = fromDraft;
-  questionInput.placeholder = 'Your name (and optional email / @handle)...';
-  questionInput.maxLength = 160;
-  if (promptBot) {
-    replyLocal(['Got it. Who’s sending this? Share your name (and your email or handle if you’d like Atul to reply).']);
-  }
-  const actions = [];
-  if (fromDraft) {
-    actions.push({
-      label: 'Edit draft',
-      onClick: () => enterMessageStep({ promptBot: true, initialMessage: messageFlow.message })
-    });
-  }
-  actions.push({ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) });
-  appendInlineActions(actions);
-  questionInput.focus({ preventScroll: true });
-}
-
-function enterConfirmStep({ promptBot = false } = {}) {
-  messageFlow.step = 'confirm';
-  messageFlow.fromDraft = true;
-  questionInput.placeholder = 'Send, edit, or ask something else...';
-  questionInput.maxLength = DEFAULT_MAX_LENGTH;
-  if (promptBot) {
-    replyLocal([`Ready to send to Atul as ${messageFlow.sender}.`]);
-  }
-  appendInlineActions([
-    {
-      label: 'Send message',
-      onClick: () => {
-        const sender = messageFlow.sender;
-        showQuestion('Send message');
-        clearInlineActions();
-        sendDirectMessage(sender);
-      }
-    },
-    {
-      label: 'Edit draft',
-      onClick: () => enterMessageStep({ promptBot: true, initialMessage: messageFlow.message, preserveSender: true })
-    },
-    { label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }
-  ]);
-}
-
-function getMessageEndpoint() {
-  if (panel.dataset.messageEndpoint) return panel.dataset.messageEndpoint;
-  const chatEndpoint = panel.dataset.endpoint;
-  if (!chatEndpoint) return '';
-  return chatEndpoint.replace(/\/api\/chat\/?$/, '/api/message');
-}
-
-async function sendDirectMessage(sender) {
-  const endpoint = getMessageEndpoint();
-  const fallbackSources = [{ title: 'Email', url: 'mailto:hello@atulk.me' }];
-  if (!endpoint) {
-    resetMessageFlow();
-    replyLocal(['Direct messaging isn’t configured right now. You can email hello@atulk.me instead.'], fallbackSources);
-    return;
-  }
-
+async function deliverDraft({ message, sender }) {
   submit.disabled = true;
+  clearBtn.disabled = true;
   log.setAttribute('aria-busy', 'true');
   const box = createAnswerContainer();
-  renderToolStatus(box, 'Sending to Atul...');
-
+  renderToolStatus(box, 'Sending to Atul…');
+  log.scrollTop = log.scrollHeight;
+  let failure = 'I couldn’t confirm delivery. Check before retrying to avoid a duplicate.';
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: messageFlow.message,
-        sender
-      }),
-      credentials: 'omit',
-      signal: AbortSignal.timeout(12_000)
-    });
-
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      throw new Error(data?.error || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.');
-    }
-
-    resetMessageFlow();
-    renderFinalAnswer(box, {
-      paragraphs: ['Sent! Atul will see your message shortly.'],
-      sources: []
-    });
-  } catch (error) {
-    resetMessageFlow();
-    renderFinalAnswer(box, {
-      paragraphs: [error?.message || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.'],
-      sources: fallbackSources
-    });
-  } finally {
-    log.removeAttribute('aria-busy');
-    submit.disabled = false;
-    log.scrollTop = log.scrollHeight;
-  }
-}
-
-async function sendA2uiDirectMessage({ surfaceId, message, sender }) {
-  const endpoint = getMessageEndpoint();
-  if (!endpoint) {
-    resetMessageFlow();
-    a2ui.processMessages(
-      buildMessageStatusUpdate({
-        surfaceId,
-        status: 'error',
-        message,
-        sender,
-        errorText: 'Direct messaging isn’t configured right now. You can email hello@atulk.me instead.'
-      })
-    );
-    return;
-  }
-
-  submit.disabled = true;
-  log.setAttribute('aria-busy', 'true');
-  a2ui.processMessages(buildMessageStatusUpdate({ surfaceId, status: 'sending' }));
-
-  try {
+    const endpoint = panel.dataset.messageEndpoint;
+    if (!endpoint) throw new Error();
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -573,273 +434,64 @@ async function sendA2uiDirectMessage({ surfaceId, message, sender }) {
       credentials: 'omit',
       signal: AbortSignal.timeout(12_000)
     });
-
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      throw new Error(data?.error || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.');
+    const data = await response.json();
+    if (!response.ok || data?.ok !== true) {
+      if (typeof data?.error === 'string') failure = data.error;
+      throw new Error();
     }
-
     resetMessageFlow();
-    a2ui.processMessages(buildMessageStatusUpdate({ surfaceId, status: 'sent', message, sender }));
-  } catch (error) {
-    resetMessageFlow();
-    a2ui.processMessages(
-      buildMessageStatusUpdate({
-        surfaceId,
-        status: 'error',
-        message,
-        sender,
-        errorText: error?.message || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.'
-      })
-    );
+    renderFinalAnswer(box, { paragraphs: ['Sent to Atul.'], sources: [] });
+  } catch {
+    renderFinalAnswer(box, {
+      paragraphs: [failure],
+      sources: [{ title: 'Email Atul', url: 'mailto:hello@atulk.me' }]
+    });
+    presentDraft(startDraft(message, sender));
   } finally {
     log.removeAttribute('aria-busy');
     submit.disabled = false;
+    clearBtn.disabled = false;
     log.scrollTop = log.scrollHeight;
   }
 }
 
-function showLocalComposerCard({ draft = '', sender = '', echoText = '' } = {}) {
-  if (echoText) showQuestion(echoText);
-  const surfaceMessages = buildContactSurface({
-    surfaceId: makeSurfaceId('client', 'compose'),
-    mode: 'compose',
-    draft,
-    sender
-  });
-  const box = createAnswerContainer();
-  const createdIds = renderFinalAnswer(box, {
-    paragraphs: ['Write your message for Atul below and hit Send when ready.'],
-    sources: [],
-    a2ui: surfaceMessages
-  });
-  messageFlow.step = 'compose_surface';
-  messageFlow.activeSurfaceId = createdIds[0] || '';
-  const targetSelector = draft ? '[data-component-id="field_sender"] .a2ui-input' : '[data-component-id="field_message"] .a2ui-input';
-  box.querySelector(targetSelector)?.focus({ preventScroll: true });
-  log.scrollTop = log.scrollHeight;
-}
-
 async function handleA2uiAction(envelope) {
   const act = envelope?.action;
-  if (!act?.name) return;
-
+  if (submit.disabled || !act?.name) return;
+  if (messageFlow && messageFlow.step !== 'offer') {
+    showStatus('Finish or cancel your note first.');
+    return;
+  }
   if (act.name === 'open_message_composer') {
-    if (submit.disabled) return;
-    showLocalComposerCard({
-      draft: typeof act.context?.message === 'string' ? act.context.message : '',
-      sender: typeof act.context?.sender === 'string' ? act.context.sender : '',
-      echoText: act.userMessage || 'Message Atul'
-    });
-    return;
-  }
-
-  if (act.name === 'cancel_message_composer') {
-    if (submit.disabled) return;
-    a2ui.processMessages(buildMessageStatusUpdate({ surfaceId: act.surfaceId, status: 'cancelled' }));
+    showQuestion('Message Atul');
+    showStatus();
+    presentDraft(startDraft());
+  } else if (act.name === 'ask_question') {
     resetMessageFlow();
-    questionInput.focus({ preventScroll: true });
-    return;
+    const question = String(act.context?.question || act.userMessage || '').trim();
+    if (question) await askQuestion(question, { actionEnvelope: envelope, displayLabel: act.userMessage || question });
   }
-
-  if (act.name === 'send_direct_message') {
-    if (submit.disabled) return;
-    const ok = a2ui.validateSurfaceChecks(act.surfaceId);
-    if (!ok) return;
-    const message = String(act.context?.message ?? '').trim();
-    const sender = String(act.context?.sender ?? '').trim();
-    if (message.length < 2 || !sender) return;
-    await sendA2uiDirectMessage({ surfaceId: act.surfaceId, message, sender });
-    return;
-  }
-
-  if (submit.disabled) return;
-  const question = String(act.context?.question || act.userMessage || '').trim();
-  if (!question) return;
-  await askQuestion(question, { actionEnvelope: envelope, displayLabel: act.userMessage || question });
 }
 
-async function handleMessageFlowInput(rawInput) {
-  const text = rawInput.trim();
-  if (!text) return true;
-
-  if (messageFlow.step === 'offer_surface') {
-    if (YES_REPLY.test(text)) {
-      questionInput.value = '';
-      showStatus();
-      resetMessageFlow();
-      showLocalComposerCard({ echoText: text });
-      return true;
-    }
-    if (NO_REPLY.test(text)) {
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      resetMessageFlow();
-      replyLocal(['No problem — let me know if you want to ask anything else about Atul.']);
-      return true;
-    }
-    resetMessageFlow();
-    return false;
-  }
-
-  if (messageFlow.step === 'compose_surface') {
-    if (CANCEL_REPLY.test(text)) {
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      if (messageFlow.activeSurfaceId) {
-        a2ui.processMessages(buildMessageStatusUpdate({ surfaceId: messageFlow.activeSurfaceId, status: 'cancelled' }));
-      }
-      resetMessageFlow();
-      return true;
-    }
-    resetMessageFlow();
-    return false;
-  }
-
-  if (messageFlow.step === 'offer') {
-    clearInlineActions();
-    if (YES_REPLY.test(text)) {
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      enterMessageStep();
-      return true;
-    }
-    if (NO_REPLY.test(text)) {
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      resetMessageFlow();
-      replyLocal(['No problem — let me know if you want to ask anything else about Atul.']);
-      return true;
-    }
-    // User asked or requested something else — exit offer cleanly and continue normal chat.
-    resetMessageFlow();
-    return false;
-  }
-
-  if (messageFlow.step === 'confirm') {
-    clearInlineActions();
-    if (YES_REPLY.test(text) || SEND_CONFIRM_REPLY.test(text)) {
-      const sender = messageFlow.sender;
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      await sendDirectMessage(sender);
-      return true;
-    }
-    if (NO_REPLY.test(text) || CANCEL_REPLY.test(text)) {
-      showQuestion(text);
-      questionInput.value = '';
-      showStatus();
-      cancelMessageFlow();
-      return true;
-    }
-    // User wants to ask/say something else instead of confirming the draft.
-    resetMessageFlow();
-    return false;
-  }
-
-  if (messageFlow.step === 'message') {
-    clearInlineActions();
-    showQuestion(text);
-    questionInput.value = '';
-    showStatus();
-
-    if (CANCEL_REPLY.test(text)) {
-      cancelMessageFlow();
-      return true;
-    }
-    if (text.length < 2) {
-      replyLocal(['Could you write a bit more for your message? (Or type cancel to stop.)']);
-      appendInlineActions([{ label: 'Cancel', onClick: () => cancelMessageFlow({ echo: true }) }]);
-      return true;
-    }
-
-    messageFlow.message = text;
-    if (messageFlow.sender) {
-      enterConfirmStep({ promptBot: true });
-    } else {
-      enterNameStep({ promptBot: true });
-    }
-    return true;
-  }
-
-  if (messageFlow.step === 'name') {
-    clearInlineActions();
-    showQuestion(text);
-    questionInput.value = '';
-    showStatus();
-
-    if (CANCEL_REPLY.test(text) || (messageFlow.fromDraft && NO_REPLY.test(text))) {
-      cancelMessageFlow();
-      return true;
-    }
-
-    await sendDirectMessage(text);
-    return true;
-  }
-
-  return false;
-}
-
-function handleAnswerAction(answer, createdIds = []) {
-  if (createdIds.length) {
-    if (answer?.draft || answer?.action === 'start_message') {
-      messageFlow.step = 'compose_surface';
-      messageFlow.activeSurfaceId = createdIds[0];
-      return;
-    }
-    if (answer?.action === 'offer_message' || (Array.isArray(answer?.sourceIds) && answer.sourceIds.includes('contact'))) {
-      messageFlow.step = 'offer_surface';
-      messageFlow.activeSurfaceId = createdIds[0];
-      return;
-    }
+function finishAnswer(box, question, answer) {
+  // Legacy servers include a separate form with the draft. Use the conversation
+  // instead, so the normal input always addresses what is visible above it.
+  if (answer.draft || answer.action === 'start_message') {
+    presentDraft(startDraft(answer.draft?.trim(), answer.sender?.trim()), box);
     return;
   }
-
-  if (answer?.draft) {
-    messageFlow.message = answer.draft;
-    if (answer.sender) {
-      messageFlow.sender = answer.sender;
-      enterConfirmStep();
-    } else {
-      messageFlow.sender = '';
-      enterNameStep({ fromDraft: true });
-    }
-    return;
+  renderFinalAnswer(box, answer);
+  recordTurn(question, answer);
+  if (answer.action === 'offer_message' || answer.sourceIds?.includes('contact')) {
+    messageFlow = { step: 'offer' };
   }
-
-  if (answer?.action === 'offer_message') {
-    messageFlow.step = 'offer';
-    appendInlineActions([
-      {
-        label: 'Yes, message Atul',
-        onClick: () => {
-          showQuestion('Yes');
-          clearInlineActions();
-          enterMessageStep();
-        }
-      },
-      {
-        label: 'No thanks',
-        onClick: () => {
-          showQuestion('No thanks');
-          resetMessageFlow();
-          replyLocal(['No problem — let me know if you want to ask anything else about Atul.']);
-        }
-      }
-    ]);
-  } else if (answer?.action === 'start_message') {
-    enterMessageStep({ promptBot: false });
-  }
+  log.scrollTop = log.scrollHeight;
 }
 
 function clearChat() {
   if (submit.disabled) return;
   resetMessageFlow();
+  questionInput.value = '';
   a2ui.clear();
   history.length = 0;
   suggestionsEl = null;
@@ -858,9 +510,27 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   const question = rawQuestion.trim();
   if (!question || submit.disabled) return;
 
-  if (!actionEnvelope && messageFlow.step) {
-    const handled = await handleMessageFlowInput(question);
-    if (handled) return;
+  if (!actionEnvelope && messageFlow) {
+    const next = advanceDraft(messageFlow, question);
+    if (next.step === 'chat') {
+      resetMessageFlow();
+    } else {
+      showStatus(next.error);
+      if (next.error) return;
+      showQuestion(question);
+      questionInput.value = '';
+      clearInlineActions();
+      if (next.step === 'send') {
+        await deliverDraft(next);
+      } else if (next.step === 'cancel') {
+        resetMessageFlow();
+        renderFinalAnswer(createAnswerContainer(), { paragraphs: ['Nothing sent.'], sources: [] });
+      } else {
+        presentDraft(next, createAnswerContainer(), { justTyped: messageFlow.step === 'message' });
+      }
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
   }
 
   if (suggestionsEl) {
@@ -878,9 +548,7 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   const fast = matchFastPath(question, history);
   if (fast) {
     const box = createAnswerContainer();
-    const createdIds = renderFinalAnswer(box, fast);
-    recordTurn(question, fast);
-    handleAnswerAction(fast, createdIds);
+    finishAnswer(box, question, fast);
     return;
   }
 
@@ -889,9 +557,7 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   const cached = cacheKey ? readClientCache(cacheKey) : null;
   if (cached) {
     const box = createAnswerContainer();
-    const createdIds = renderFinalAnswer(box, cached);
-    recordTurn(question, cached);
-    handleAnswerAction(cached, createdIds);
+    finishAnswer(box, question, cached);
     return;
   }
 
@@ -912,23 +578,7 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
         renderStreamingText(box, streamed);
       }
     });
-    const createdIds = renderFinalAnswer(box, answer);
-    recordTurn(question, answer);
-    if (answer.draft || answer.action || createdIds.length) {
-      handleAnswerAction(answer, createdIds);
-    } else if (Array.isArray(answer.sourceIds) && answer.sourceIds.includes('contact')) {
-      messageFlow.step = 'offer';
-      appendInlineActions([
-        {
-          label: 'Message Atul directly',
-          onClick: () => {
-            showQuestion('Message Atul');
-            clearInlineActions();
-            enterMessageStep();
-          }
-        }
-      ]);
-    }
+    finishAnswer(box, question, answer);
     if (cacheKey && (answer.mode === 'ai' || answer.mode === 'guard') && !answer.draft) {
       writeClientCache(cacheKey, {
         paragraphs: answer.paragraphs,
@@ -945,9 +595,7 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
     } else {
       // Layer 3: Client-side offline / network-failure fallback to curated notes.
       const fallback = buildFallbackAnswer(question, history);
-      const createdIds = renderFinalAnswer(box, fallback);
-      recordTurn(question, fallback);
-      handleAnswerAction(fallback, createdIds);
+      finishAnswer(box, question, fallback);
       showStatus(fallback.notice || 'Showing curated portfolio notes right now.');
     }
   } finally {
@@ -974,6 +622,12 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+questionInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!submit.disabled) form.requestSubmit();
+  }
+});
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   askQuestion(questionInput.value);

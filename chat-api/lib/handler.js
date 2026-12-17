@@ -264,7 +264,7 @@ export async function handleChat(
       const sender = typeof act.context?.sender === 'string' ? act.context.sender.slice(0, 160) : '';
       const a2ui = buildPortfolioA2ui({ action: 'start_message', draft, sender, surfacePrefix: 'action' });
       const reply = {
-        paragraphs: ['Write your message for Atul below and hit Send when ready.'],
+        paragraphs: ['What would you like to tell Atul? You’ll see a draft before sending.'],
         sources: [],
         sourceIds: [],
         ...(draft ? { draft } : {}),

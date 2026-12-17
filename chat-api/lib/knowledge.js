@@ -3,10 +3,10 @@
 import { buildAnswerA2ui, sanitizeActionUrl } from './a2ui.js';
 
 export const starterPrompts = [
-  { label: 'Projects', question: 'What projects has Atul built?' },
-  { label: 'Tech stack', question: "What is Atul's tech stack?" },
-  { label: 'TrialSync', question: 'How does TrialSync work?' },
-  { label: 'Contact', question: 'How can I contact Atul?' }
+  { label: 'What has Atul built?', question: 'What projects has Atul built?' },
+  { label: 'Where do his ideas come from?', question: 'Where do his ideas come from?' },
+  { label: 'Competitive programming and certifications', question: 'Competitive programming and certifications' },
+  { label: 'Leave Atul a message', question: 'Message Atul' }
 ];
 
 export const publicNotes = [
@@ -14,36 +14,36 @@ export const publicNotes = [
     id: 'about',
     title: 'About Atul',
     url: 'https://atulk.me/',
-    summary: 'Final-year CS undergrad in Vadodara (from Rourkela, India) building in systems, AI, and automation.',
+    summary: 'Final-year CSE student at Parul University (8.35 CGPA) in Vadodara (from Rourkela, India) focused on backend systems, concurrent apps, and applied AI.',
     aliases: [
       'atul kumar', 'about atul', 'about you', 'about yourself', 'who is atul',
       'your background', 'tell me about atul', 'biography', 'bio'
     ],
-    keywords: 'atul kumar cs undergrad computer science engineering final year student vadodara rourkela india systems ai automation applied mathematics research papers implement ideas fast learner helping others developer',
-    text: 'Atul Kumar is a final-year Computer Science engineering student based in Vadodara who grew up in Rourkela, India. He builds tools at the intersection of systems, AI, and automation, focusing on turning research and mathematical thinking into practical software. He regularly reads research papers, implements ideas, builds small Python automation tools, and enjoys helping others learn.'
+    keywords: 'atul kumar cs cse undergrad computer science engineering final year student parul university 8.35 cgpa 2023 2027 vadodara rourkela india backend systems concurrent apps ai automation llm rag applied mathematics research papers developer',
+    text: 'Atul Kumar is a final-year B.Tech Computer Science and Engineering student at Parul University (CGPA 8.35 / 10.0, 2023–2027) based in Vadodara who grew up in Rourkela, India. He focuses on backend and systems engineering with strong DSA foundations—building reliable APIs, concurrent Go services, LLM/RAG features, and practical developer tools.'
   },
   {
     id: 'stack',
     title: 'Tech stack & skills',
     url: 'https://atulk.me/',
-    summary: 'Python, C++, TypeScript, Java, Go; PyTorch/NLP ML systems; React, FastAPI, PostgreSQL; Vercel, Docker; DSA & system design.',
+    summary: 'C++, Java, Go, Python, TypeScript; FastAPI, REST, WebSockets, PostgreSQL, SQLite; React, Vite, Next.js; Docker, Linux, CI/CD; Gemini, Groq, RAG, FAISS, XGBoost, MCP.',
     aliases: [
       'tech stack', 'your stack', 'his stack', 'your skills', 'his skills',
       'programming languages', 'what languages', 'technologies'
     ],
-    keywords: 'stack skills languages python c++ cpp typescript java go golang pytorch nlp ml machine learning healthcare energy full stack web apps react fastapi postgresql serverless cli vercel docker devops dsa data structures algorithms system design competitive programming 500 problems',
-    text: 'Atul works with Python, C++, TypeScript, Java, and Go. He has built ML systems for healthcare and energy using PyTorch and NLP, full-stack web apps with TypeScript, React, FastAPI, and PostgreSQL, and serverless and CLI tools using Vercel and Docker. He is also comfortable across DevOps, system design, and algorithmic problem solving, with 500+ problems solved across competitive programming platforms.'
+    keywords: 'stack skills languages c++ cpp java go golang python typescript backend fastapi rest apis websockets postgresql sqlite frontend react vite next.js nextjs git docker linux ci cd cloud deployment ai ml gemini api groq rag faiss xgboost scikit-learn mcp claude code codex dsa system design oracle java se 17',
+    text: 'Atul works with C++, Java, Go, Python, and TypeScript. On the backend he uses FastAPI, REST APIs, WebSockets, PostgreSQL, and SQLite; on the frontend React, Vite, and Next.js; and across tooling Git, Docker, Linux, CI/CD, and cloud deployment. For AI & ML he uses the Gemini API, Groq, RAG, FAISS, XGBoost, scikit-learn, MCP, Claude Code, and Codex. He is also an Oracle Certified Java SE 17 Developer.'
   },
   {
     id: 'ethos',
     title: 'Engineering ethos',
     url: 'https://atulk.me/',
-    summary: 'Learn by building, prioritize math & systems fundamentals, automate routine work, apply research, build small compounding tools.',
+    summary: 'Atul finds ideas in problems people describe online, learns by building tools, and explores making products solo with AI.',
     aliases: [
-      'ethos', 'engineering ethos', 'philosophy', 'principles', 'values', 'how does atul think'
+      'ethos', 'engineering ethos', 'philosophy', 'principles', 'values', 'how does atul think', 'his ideas', 'inspiration', 'why does he build'
     ],
-    keywords: 'ethos philosophy principles values mindset building fastest way learn fundamentals math systems trends automation mental energy research applied small well made tools compound teaching explaining reinforces learning',
-    text: 'Atul follows six core principles: building is the fastest way to truly understand ideas; strong fundamentals in math and systems matter more than short-term trends; automation saves mental energy for harder problems; research is valuable only when applied; small, well-made tools compound over time; and teaching or explaining ideas reinforces learning.'
+    keywords: 'ideas inspiration motivation solo ai tools ethos philosophy principles values mindset building fastest way learn fundamentals math systems trends automation mental energy research applied small well made tools compound teaching explaining reinforces learning',
+    text: 'Atul often finds ideas in problems people describe online. He enjoys trying to solve them even when he won’t use the result himself. He learns new technologies by building things and is exploring how AI can help him make products on his own and help people check the evidence behind an answer.'
   },
   {
     id: 'contact',
@@ -62,13 +62,13 @@ export const publicNotes = [
       'reach atul', 'reach him', 'hire atul', 'social links', 'twitter', 'x profile'
     ],
     keywords: 'contact reach email mail hello@atulk.me social github linkedin x twitter profile profiles hire connect message handle 0atxl',
-    text: 'You can reach Atul by email at hello@atulk.me, or connect with him on GitHub, LinkedIn, and X under the handle 0atxl. His portfolio also links to his public Codeforces, CodeChef, LeetCode, and HackerRank profiles.'
+    text: 'You can reach Atul by email at hello@atulk.me, or connect with him on GitHub, LinkedIn, and X under the handle 0atxl. You can also ask me for his competitive programming profiles.'
   },
   {
     id: 'profiles',
-    title: 'Competitive programming profiles',
+    title: 'Competitive programming profiles & honors',
     url: 'https://atulk.me/',
-    summary: '500+ algorithmic problems solved across Codeforces, CodeChef, LeetCode, and HackerRank.',
+    summary: 'Codeforces 1514 (Specialist), CodeChef 1604 (3-star), 700+ DSA problems solved, Oracle Certified Java SE 17 Developer.',
     links: [
       { title: 'Codeforces', url: 'https://codeforces.com/profile/0atxl' },
       { title: 'CodeChef', url: 'https://codechef.com/users/atxl' },
@@ -76,34 +76,44 @@ export const publicNotes = [
       { title: 'HackerRank', url: 'https://www.hackerrank.com/0atxl' }
     ],
     aliases: [
-      'codeforces', 'codechef', 'leetcode', 'hackerrank',
-      'competitive programming', 'cp profiles', 'coding profiles', 'dsa profiles'
+      'codeforces', 'codechef', 'leetcode', 'hackerrank', 'oracle', 'certification',
+      'competitive programming', 'cp profiles', 'coding profiles', 'dsa profiles', 'honors', 'achievements'
     ],
-    keywords: 'competitive programming cp dsa algorithms problem solving 500 problems codeforces codechef leetcode hackerrank 0atxl atxl profile profiles',
-    text: 'Atul has solved 500+ algorithmic problems across competitive programming platforms. His public profiles are on Codeforces (0atxl), CodeChef (atxl), LeetCode (0atxl), and HackerRank (0atxl).'
+    keywords: 'competitive programming cp dsa algorithms problem solving 700 problems 1514 specialist 1604 3-star oracle certified java se 17 developer codeforces codechef leetcode hackerrank 0atxl atxl profile profiles achievements honors',
+    text: 'Atul has solved over 700 algorithm problems. His peak ratings are 1514 on Codeforces (Specialist) and 1604 on CodeChef (3-star). He’s also an Oracle Certified Java SE 17 Developer.'
   },
   {
     id: 'projects',
     title: 'Portfolio projects',
     url: 'https://atulk.me/#projects',
-    summary: 'Nine featured projects: 0xbin, TrialSync, Morning, ClawForge, Subpoena, Stickies, apsis, Frost, and DOOR.',
+    summary: 'Ten featured projects: TrialSync, faintly.cv, Timelines, Morning, ClawForge, Frost, apsis, Stickies, Subpoena, and DOOR.',
     aliases: [
       'what have you built', 'what has atul built', 'your projects', 'his projects',
       'atul projects', 'what projects', 'list projects', 'all projects',
       'what do you build', 'what are you working on', 'portfolio projects', 'showcase'
     ],
-    keywords: 'projects project portfolio examples showcase work built building repositories demos tools apps list overview',
-    text: 'Atul’s portfolio features nine projects: 0xbin (encrypted paste sharing), TrialSync (clinical-trial eligibility screening), Morning (multilingual browser voice assistant), ClawForge (3D CAD studio and AI inference benchmark), Subpoena (courtroom-themed GitHub activity summaries), Stickies (native edge-of-screen desktop notes), apsis (Solana payment simulation and rent recovery), Frost (local Linux file manager with a browser UI), and DOOR (local-first GATE CS and DA practice).'
+    keywords: 'projects project portfolio examples showcase work built building repositories demos tools apps list overview faintly timelines',
+    text: 'Atul’s portfolio features ten projects: TrialSync (clinical-trial eligibility screening with evidence), faintly.cv (encrypted ephemeral paste and live collaboration, formerly 0xbin), Timelines (interactive one-page HTML artifact builder), Morning (multilingual browser voice assistant), ClawForge (3D CAD studio and AI inference benchmark), Frost (local Linux file manager with a browser UI), apsis (Solana payment simulation and rent recovery), Stickies (native edge-of-screen desktop notes), Subpoena (courtroom-themed GitHub rap sheets), and DOOR (local-first GATE CS and DA practice).'
   },
   {
     id: '0xbin',
-    title: '0xbin',
-    url: 'https://0xbin.app/',
-    repo: 'https://github.com/0atxl/0xbin',
-    summary: 'Open-source encrypted paste sharing with auto-expiry, burn-after-read, and real-time collaboration (Go, SQLite, React).',
-    aliases: ['0xbin', '0x bin', 'pastebin', 'paste sharing'],
-    keywords: '0xbin paste pastes sharing encryption encrypted client side security expiry expiring burn after read password collaboration realtime websocket go golang api sqlite react frontend open source cli',
-    text: '0xbin is an open-source paste-sharing service with automatic expiry, optional burn-after-read, and real-time collaboration. It supports client-side encryption and is built with a Go API, SQLite storage, and a React frontend. The live app is at 0xbin.app and the source code is on GitHub.'
+    title: 'faintly.cv',
+    url: 'https://faintly.cv/',
+    repo: 'https://github.com/0atxl/faintly',
+    summary: 'Open-source ephemeral paste sharing & live collaboration with auto-expiry, burn-after-read, AES-256-GCM encryption, and WebSockets (Go, SQLite).',
+    aliases: ['faintly', 'faintly.cv', 'faintly cv', '0xbin', '0x bin', 'pastebin', 'paste sharing'],
+    keywords: 'faintly faintly.cv 0xbin paste pastes sharing encryption encrypted aes-256-gcm client side security expiry expiring burn after read collaboration realtime websocket rooms revision aware concurrent editing go golang api sqlite open source ci cd',
+    text: 'faintly.cv (formerly 0xbin) is an open-source ephemeral paste and live collaboration service where pastes expire or burn after reading. Built with a Go backend, CI/CD, SQLite persistence, and AES-256-GCM client-side encryption, it supports real-time WebSocket rooms with revision-aware concurrent editing and persisted revision history.'
+  },
+  {
+    id: 'timelines',
+    title: 'Timelines',
+    url: 'https://gettimelines.vercel.app/',
+    repo: 'https://github.com/0atxl/Timelines',
+    summary: 'Interactive one-page HTML artifact builder turning requirements into editable study plans, presentations, and project overviews.',
+    aliases: ['timelines', 'timeline', 'artifact builder', 'one page html plan'],
+    keywords: 'timelines timeline html artifact builder interactive one page plan study plans presentations overviews validated document generation responsive editing expandable phases checkable tasks browser local drafts typescript',
+    text: 'Timelines is a tool that turns a set of requirements into an editable, interactive one-page HTML plan for study plans, presentations, and project overviews. It uses a validated document-generation pipeline with responsive editing, interactive timelines, expandable phases, checkable tasks, and browser-local drafts.'
   },
   {
     id: 'trialsync',
@@ -238,7 +248,7 @@ export const unknownAnswer = {
 };
 
 const stopWords = new Set(
-  'a an and any are about at be by can could did do does for from get has have he him his how i in is it its me my of on or some tell that the their them there they this to was were what when where which who will with would you your'
+  'a an and any are about at be by can could did do does for from get has have he him his how i in is it its me my of on or some tell that the their them there they this to use uses using was were what when where which who will with would you your'
     .split(' ')
 );
 
@@ -294,7 +304,7 @@ for (const entry of corpusIndex) {
   }
 }
 
-export const projectIds = new Set(['0xbin', 'trialsync', 'morning', 'clawforge', 'subpoena', 'stickies', 'apsis', 'frost', 'door']);
+export const projectIds = new Set(['0xbin', 'trialsync', 'timelines', 'morning', 'clawforge', 'subpoena', 'stickies', 'apsis', 'frost', 'door']);
 export const allProjectNotes = publicNotes.filter((note) => projectIds.has(note.id));
 
 export function buildPortfolioA2ui(options = {}) {
@@ -418,12 +428,19 @@ export function matchFastPath(question, history = []) {
   if (/^(who are you|what are you|what can you do|help|how does this work|what can i ask|what do you know)$/.test(norm)) {
     return {
       paragraphs: [
-        'I’m Atul Kumar’s portfolio assistant. I can answer questions about his background, tech stack, engineering ethos, and projects like 0xbin, TrialSync, Morning, and ClawForge, and share links to demos and repositories.'
+        'I’m Atul Kumar’s portfolio assistant. I can answer questions about his background, tech stack, engineering ethos, and projects like TrialSync, faintly.cv, Timelines, and Morning, and share links to demos and repositories.'
       ],
       sources: [],
       sourceIds: [],
       mode: 'fast'
     };
+  }
+
+  // Keep explicitly addressed, literal notes local. Contextual requests still
+  // go to the assistant so it can draft a note based on the conversation.
+  const note = cleaned.match(/^(?:(?:can you|please) )?(?:tell|message|dm|text) (?:atul|him)\s*:\s*([\s\S]+)/i);
+  if (note && note[1].length >= 2) {
+    return { paragraphs: ['Who’s the note from?'], draft: note[1], action: 'start_message', sources: [], sourceIds: [], mode: 'fast' };
   }
 
   // Never hijack follow-ups, multi-part, or analytical questions — route those to AI.
@@ -433,6 +450,7 @@ export function matchFastPath(question, history = []) {
 
   // 3a. Direct intent to send Atul a message right away.
   if (
+    /^(?:can i|could i|can you|please|i want to|i d like to|let me) (?:send|leave|drop) (?:(?:atul|him) )?(?:a )?(?:message|note|dm)(?: (?:for|to) (?:atul|him))?$/.test(norm) ||
     /^(message|msg|dm|text|txt|ping) (atul|him|hm|you)$/.test(norm) ||
     /^(send|snd|leave|drop) (atul |him |hm |me )?(a )?(direct )?(message|msg|note|dm)( to (atul|him|hm|you))?$/.test(norm) ||
     /^(i want to|i d like to|id like to|can i|let me) (message|msg|dm|send a message to|leave a message for) (atul|him|hm|you)$/.test(norm) ||
@@ -441,7 +459,7 @@ export function matchFastPath(question, history = []) {
     const a2ui = buildPortfolioA2ui({ action: 'start_message', surfacePrefix: 'fast' });
     return {
       paragraphs: [
-        'Write your message for Atul below and hit Send when ready.'
+        'What would you like to tell Atul? You’ll see a draft before sending.'
       ],
       sources: [],
       sourceIds: [],
@@ -476,7 +494,7 @@ export function matchFastPath(question, history = []) {
   }
 
   // 4. Direct competitive programming profiles lookup.
-  if (/^(competitive programming|cp profiles|coding profiles|leetcode|codeforces|codechef|hackerrank|profiles)$/.test(norm)) {
+  if (/^(competitive programming(?: and certifications)?|honors|honours|achievements|certifications?|(?:what are|show me) (?:his|atul s|atuls) (?:honors|honours|achievements|certifications)|cp profiles|coding profiles|leetcode|codeforces|codechef|hackerrank|profiles)$/.test(norm)) {
     const doc = notesById.get('profiles');
     const a2ui = buildPortfolioA2ui({ sourceIds: [doc.id], surfacePrefix: 'fast' });
     return {
@@ -522,7 +540,7 @@ export function matchFastPath(question, history = []) {
       };
     }
 
-    if (/^(ethos|engineering ethos|philosophy|what is atul s ethos|what is atuls ethos|principles)$/.test(norm)) {
+    if (/^(where do his ideas come from|where does atul get his ideas|ethos|engineering ethos|philosophy|what is atul s ethos|what is atuls ethos|principles)$/.test(norm)) {
       const doc = notesById.get('ethos');
       return {
         paragraphs: [doc.text],

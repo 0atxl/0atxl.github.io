@@ -73,7 +73,7 @@ test('knowledge: fast-path handles greetings, contact, and overview chips withou
 
   const stack = matchFastPath("What is Atul's tech stack?");
   assert.equal(stack?.mode, 'fast');
-  assert.ok(stack.paragraphs[0].includes('PyTorch'));
+  assert.ok(stack.paragraphs[0].includes('FastAPI'));
 
   // Nuanced & project-specific queries must go to AI (not fast-path).
   assert.equal(matchFastPath('How does TrialSync work?'), null);
@@ -89,7 +89,7 @@ test('knowledge: hybrid BM25 + alias retriever finds ethos, stack, projects, and
   const cp = retrieveDocuments('Where is his LeetCode and Codeforces profile?');
   assert.equal(cp[0]?.id, 'profiles');
 
-  const goProjects = retrieveDocuments('Which projects use Go and React?');
+  const goProjects = retrieveDocuments('Which projects use Go?');
   const ids = goProjects.map((d) => d.id);
   assert.ok(ids.includes('0xbin') && ids.includes('morning'));
 
@@ -287,7 +287,7 @@ test('handler: SSE streaming, warm LRU cache, curated fallback, and rate limitin
   assert.equal(fallbackRes.status, 200);
   const fbJson = await fallbackRes.json();
   assert.equal(fbJson.mode, 'fallback');
-  assert.ok(fbJson.sources.some((s) => s.url === 'https://0xbin.app/'));
+  assert.ok(fbJson.sources.some((s) => s.url === 'https://faintly.cv/'));
 
   // 6. 6th request within 60s hits per-IP rate limit (429 + Retry-After)
   const limited = await handleChat(
@@ -323,7 +323,7 @@ test('agent tools: sanitizeRepoPath blocks traversal and executeRepoTool enforce
     },
     useCache: false
   });
-  assert.equal(fetchedUrls[0], 'https://raw.githubusercontent.com/0atxl/0xbin/HEAD/LICENSE');
+  assert.equal(fetchedUrls[0], 'https://raw.githubusercontent.com/0atxl/faintly/HEAD/LICENSE');
   assert.ok(license.includes('MIT License'));
   assert.ok(license.includes('<fetched_repo_data'));
 });
@@ -334,7 +334,7 @@ test('agent loop: Azure gpt-6-luna emits tool call, reads repo file, reports liv
   const deltas = [];
 
   const fetchImpl = async (url, init) => {
-    if (url.includes('raw.githubusercontent.com/0atxl/0xbin/HEAD/LICENSE')) {
+    if (url.includes('raw.githubusercontent.com/0atxl/faintly/HEAD/LICENSE')) {
       return new Response('MIT License\nPermission is hereby granted, free of charge...', { status: 200 });
     }
     if (url.includes('azure.com')) {
@@ -375,7 +375,7 @@ test('agent loop: Azure gpt-6-luna emits tool call, reads repo file, reports liv
 
   assert.equal(azureRound, 2);
   assert.equal(result.toolsUsed, 1);
-  assert.equal(statuses[0], 'Reading 0xbin/LICENSE…');
+  assert.equal(statuses[0], 'Reading faintly.cv/LICENSE…');
   assert.equal(deltas.join(''), 'Yes, 0xbin is free and open-source under the MIT License.');
   assert.deepEqual(result.sourceIds, ['0xbin']);
 });
@@ -486,7 +486,7 @@ test('knowledge: self-site atulk.me links are omitted from citations while exter
   assert.deepEqual(projects?.sources, []);
 
   // External links (projects, GitHub repos, contact, profiles) still appear.
-  assert.ok(citationsByIds(['0xbin']).some((s) => s.url === 'https://0xbin.app/'));
+  assert.ok(citationsByIds(['0xbin']).some((s) => s.url === 'https://faintly.cv/'));
   assert.ok(citationsByIds(['contact']).some((s) => s.url === 'mailto:hello@atulk.me'));
   assert.ok(citationsByIds(['profiles']).some((s) => s.url === 'https://codeforces.com/profile/0atxl'));
 

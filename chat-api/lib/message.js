@@ -167,8 +167,8 @@ export async function handleMessage(
     }
 
     const result = await response.json().catch(() => null);
-    if (result && result.ok === false) {
-      logger.error?.('Telegram API returned ok=false', { description: result.description });
+    if (result?.ok !== true) {
+      logger.error?.('Telegram API returned ok=false', { description: result?.description });
       return json({ error: 'Couldn’t deliver your message right now. Please email hello@atulk.me instead.' }, 502);
     }
 

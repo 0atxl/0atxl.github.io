@@ -177,10 +177,10 @@ test('a2ui Phase 2 marker & providers: validates optional [[A2UI: ...]] and enri
 
   let round = 0;
   const fetchImpl = async (url) => {
-    if (url.includes('api.github.com/repos/0atxl/0xbin/contents')) {
+    if (url.includes('api.github.com/repos/0atxl/faintly/contents')) {
       return Response.json([{ name: 'README.md' }, { name: 'go.mod' }]);
     }
-    if (url.includes('api.github.com/repos/0atxl/0xbin')) {
+    if (url.includes('api.github.com/repos/0atxl/faintly')) {
       return Response.json({
         description: 'Encrypted paste sharing',
         license: { spdx_id: 'MIT' },
@@ -230,7 +230,7 @@ test('a2ui Phase 2 marker & providers: validates optional [[A2UI: ...]] and enri
   const sseText = await res.text();
   assert.ok(sseText.includes('event: a2ui'));
   assert.ok(sseText.includes('event: done'));
-  assert.ok(sseText.includes('0xbin on GitHub: Go · MIT · 14★ · updated 2026-11-18'));
+  assert.ok(sseText.includes('faintly.cv on GitHub: Go · MIT · 14★ · updated 2026-11-18'));
 });
 
 test('a2ui handler round-trip: accepts renderer_to_agent actions, prevents multi-project spill on single queries, and retargets cached surfaceIds', async () => {
