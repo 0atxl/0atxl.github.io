@@ -8,11 +8,13 @@ import {
   retrieveDocuments
 } from '../lib/knowledge.js';
 import {
+  GUARD_INSTRUCTIONS,
   buildGuardChain,
   buildPromptMessages,
   classifyQuestion,
   createSourceMarkerFilter,
   executeRepoTool,
+  formatToolStatus,
   generateWithFailover,
   parseGuardDecision,
   reasoningEffortFor,
@@ -341,7 +343,7 @@ test('agent loop: Azure gpt-6-luna emits tool call, reads repo file, reports liv
       azureRound++;
       const reqBody = JSON.parse(init.body);
       if (azureRound === 1) {
-        assert.ok(Array.isArray(reqBody.tools) && reqBody.tools.length === 2);
+        assert.ok(Array.isArray(reqBody.tools) && reqBody.tools.length === 3);
         return sseResponse([
           'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"read_repo_file","arguments":"{\\"projectId\\":\\"0xbin\\","}}]}}]}\n\n',
           'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"path\\":\\"LICENSE\\"}"}}]},"finish_reason":"tool_calls"}]}\n\n',
@@ -690,4 +692,73 @@ test('handler: Pattern A guard blocks off-topic, caches blocks, and strips parti
   );
   assert.equal(failOpen.status, 200);
   assert.equal(generatedQuestions.length, 2);
+});
+
+test('guard sync, list_repo_dir, recentCommits, and 6-turn history support', async () => {
+  assert.ok(GUARD_INSTRUCTIONS.includes('faintly.cv'));
+  assert.ok(GUARD_INSTRUCTIONS.includes('Timelines'));
+  assert.ok(GUARD_INSTRUCTIONS.includes('Parul University'));
+  assert.ok(GUARD_INSTRUCTIONS.includes('Oracle'));
+
+  const blockedDir = await executeRepoTool('list_repo_dir', { projectId: '0xbin', path: '../etc' }, {
+    fetchImpl: async () => { throw new Error('should not fetch'); },
+    useCache: false
+  });
+  assert.ok(blockedDir.includes('Invalid directory path'));
+
+  const dirOut = await executeRepoTool('list_repo_dir', { projectId: '0xbin', path: 'cmd' }, {
+    fetchImpl: async (url) => {
+      assert.equal(url, 'https://api.github.com/repos/0atxl/faintly/contents/cmd');
+      return Response.json([
+        { name: 'server', type: 'dir' },
+        { name: 'main.go', type: 'file' }
+      ]);
+    },
+    useCache: false
+  });
+  assert.ok(dirOut.includes('"name":"server","type":"dir"'));
+  assert.equal(
+    formatToolStatus([{ function: { name: 'list_repo_dir', arguments: '{"projectId":"0xbin","path":"cmd"}' } }]),
+    'Browsing faintly.cv/cmd/…'
+  );
+
+  const infoWithCommits = await executeRepoTool('get_repo_info', { projectId: '0xbin' }, {
+    fetchImpl: async (url) => {
+      if (url.includes('/commits')) {
+        return Response.json([
+          { sha: 'abcdef123456', commit: { author: { date: '2026-12-10T10:00:00Z' }, message: 'Add WS rate limit\nextra body' } }
+        ]);
+      }
+      if (url.includes('/contents')) {
+        return Response.json([{ name: 'README.md' }]);
+      }
+      return Response.json({ description: 'Paste service', license: { spdx_id: 'MIT' }, language: 'Go', stargazers_count: 5, pushed_at: '2026-12-10T10:00:00Z' });
+    },
+    useCache: false
+  });
+  assert.ok(infoWithCommits.includes('abcdef1'));
+  assert.ok(infoWithCommits.includes('Add WS rate limit'));
+
+  const infoCommitsDown = await executeRepoTool('get_repo_info', { projectId: '0xbin' }, {
+    fetchImpl: async (url) => {
+      if (url.includes('/commits')) throw new Error('network error');
+      if (url.includes('/contents')) return Response.json([]);
+      return Response.json({ description: 'Paste service', language: 'Go', stargazers_count: 5 });
+    },
+    useCache: false
+  });
+  assert.ok(infoCommitsDown.includes('"repo":"0atxl/faintly"'));
+
+  const sixTurns = Array.from({ length: 6 }, (_, i) => ({ q: `Question ${i}`, a: `Answer ${i}` }));
+  const res = await handleChat(
+    makeRequest({ question: 'Summarize TrialSync', history: sixTurns }),
+    {
+      store: createMemoryStore(),
+      generateAnswer: async ({ history }) => {
+        assert.equal(history.length, 6);
+        return { paragraphs: ['TrialSync screens patients.'], sourceIds: ['trialsync'] };
+      }
+    }
+  );
+  assert.equal(res.status, 200);
 });

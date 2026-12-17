@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startDraft, advanceDraft } from '../lib/compose.js';
+import { startDraft, advanceDraft, cleanSender, rewriteThirdPersonNote } from '../lib/compose.js';
 import { matchFastPath } from '../lib/knowledge.js';
 
 test('typed opt-in, message and name lead to a review, never an immediate send', () => {
@@ -46,4 +46,55 @@ test('literal notes, conversational starters, and achievements work without a pr
   assert.equal(matchFastPath('I want to send Atul a message').action, 'start_message');
   assert.match(matchFastPath('What are his achievements?').paragraphs[0], /1514/);
   assert.match(matchFastPath('Where do his ideas come from?').paragraphs[0], /online/);
+});
+
+test('casual sender cleanup, third-person rewrite, natural revisions, and mid-draft escapes', () => {
+  assert.equal(cleanSender('i m arvind'), 'Arvind');
+  assert.equal(cleanSender('im arvind, arvind@x.com'), 'Arvind, arvind@x.com');
+  assert.equal(cleanSender('my name is McDonald @mcd'), 'McDonald @mcd');
+
+  const third = rewriteThirdPersonNote('tell him that i wanna connect');
+  assert.equal(third.wasThirdPerson, true);
+  assert.equal(third.rewritten, "Hi Atul, I'd like to connect.");
+  assert.ok(!/tell him/i.test(third.rewritten));
+
+  const drafted = advanceDraft(startDraft(), 'tell him that i wanna connect');
+  assert.equal(drafted.step, 'name');
+  assert.equal(drafted.needsAiDraft, true);
+  assert.equal(drafted.message, "Hi Atul, I'd like to connect.");
+
+  const named = advanceDraft(drafted, 'i m arvind');
+  assert.deepEqual(named, { step: 'confirm', message: "Hi Atul, I'd like to connect.", sender: 'Arvind' });
+
+  const revised = advanceDraft(named, 'make it more formal');
+  assert.equal(revised.step, 'revise');
+  assert.equal(revised.sender, 'Arvind');
+  assert.equal(revised.instruction, 'make it more formal');
+
+  assert.equal(advanceDraft(startDraft(), "what's his email?").step, 'chat');
+  assert.equal(advanceDraft(drafted, "what's his github?").step, 'chat');
+  assert.equal(advanceDraft(named, "what's his email?").step, 'chat');
+  assert.notEqual(advanceDraft(named, 'send it?').step, 'send');
+  assert.notEqual(advanceDraft(named, 'make it shorter?').step, 'send');
+
+  // Inline sender/contact update & compound edits
+  const renamed = advanceDraft(named, 'no change the name to puja and my email is puja@2xyc.cn');
+  assert.deepEqual(renamed, {
+    step: 'confirm',
+    message: "Hi Atul, I'd like to connect.",
+    sender: 'Puja, puja@2xyc.cn'
+  });
+
+  assert.equal(cleanSender('puja, not arvinf'), 'Puja');
+
+  const compound1 = advanceDraft(named, "actually I'm Puja (puja@2xyc.cn) and change 500 to 600");
+  assert.equal(compound1.step, 'revise');
+  assert.equal(compound1.instruction, "actually I'm Puja (puja@2xyc.cn) and change 500 to 600");
+
+  const compound2 = advanceDraft(named, 'no change the name to puja and make it 600');
+  assert.equal(compound2.step, 'revise');
+
+  const priceEdit = advanceDraft(named, 'make it 600 instead');
+  assert.equal(priceEdit.step, 'revise');
+  assert.equal(priceEdit.sender, 'Arvind');
 });

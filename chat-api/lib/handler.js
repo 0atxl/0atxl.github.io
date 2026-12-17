@@ -40,12 +40,12 @@ const a2uiActionEnvelopeSchema = z.strictObject({
 const inputSchema = z.union([
   z.strictObject({
     question: questionSchema,
-    history: z.array(turnSchema).max(3).default([]),
+    history: z.array(turnSchema).max(6).default([]),
     stream: z.boolean().optional()
   }),
   z.strictObject({
     action: a2uiActionEnvelopeSchema,
-    history: z.array(turnSchema).max(3).default([]),
+    history: z.array(turnSchema).max(6).default([]),
     stream: z.boolean().optional()
   })
 ]);
