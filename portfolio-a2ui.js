@@ -1,13 +1,9 @@
 import {
-  getByPointer,
   resolveActionContext,
   resolveDynamicValue,
   sanitizeActionUrl,
-  setByPointer,
   validateA2uiMessage
-} from './chat-api/lib/a2ui.js?v=2';
-
-let fieldUid = 0;
+} from './chat-api/lib/a2ui.js?v=3';
 
 export function createA2uiProcessor({ onAction } = {}) {
   const surfaces = new Map();
@@ -170,105 +166,6 @@ export function createA2uiProcessor({ onAction } = {}) {
             return btn;
           }
 
-          case 'TextField': {
-            const field = document.createElement('div');
-            field.className = 'a2ui-field';
-            field.dataset.componentId = comp.id;
-
-            const id = `a2ui-f-${++fieldUid}`;
-            const label = document.createElement('label');
-            label.className = 'a2ui-field-label';
-            label.htmlFor = id;
-            label.textContent = String(resolveDynamicValue(comp.label, surface.dataModel) ?? '');
-
-            const isLong = comp.variant === 'longText';
-            const control = document.createElement(isLong ? 'textarea' : 'input');
-            control.id = id;
-            control.className = isLong ? 'a2ui-input a2ui-textarea' : 'a2ui-input';
-            if (isLong) {
-              control.rows = 3;
-              control.maxLength = 1000;
-            } else {
-              control.type =
-                comp.variant === 'obscured'
-                  ? 'password'
-                  : comp.variant === 'number'
-                    ? 'number'
-                    : 'text';
-              control.maxLength = 160;
-            }
-            if (comp.placeholder) {
-              control.placeholder = String(resolveDynamicValue(comp.placeholder, surface.dataModel) ?? '');
-            }
-            control.value = String(resolveDynamicValue(comp.value, surface.dataModel) ?? '');
-
-            const errEl = document.createElement('p');
-            errEl.className = 'a2ui-field-error';
-            const errMsg = surface.errors.get(comp.id) || '';
-            errEl.textContent = errMsg;
-            errEl.hidden = !errMsg;
-
-            control.addEventListener('input', () => {
-              const path = comp.value?.['@path'];
-              if (typeof path === 'string') {
-                setByPointer(surface.dataModel, path, control.value);
-              }
-              if (surface.errors.has(comp.id)) {
-                surface.errors.delete(comp.id);
-                errEl.textContent = '';
-                errEl.hidden = true;
-                control.removeAttribute('aria-invalid');
-              }
-            });
-
-            if (errMsg) control.setAttribute('aria-invalid', 'true');
-            field.append(label, control, errEl);
-            return field;
-          }
-
-          case 'CheckBox': {
-            const wrap = document.createElement('label');
-            wrap.className = 'a2ui-checkbox';
-            const input = document.createElement('input');
-            input.type = 'checkbox';
-            input.checked = Boolean(resolveDynamicValue(comp.value, surface.dataModel));
-            input.addEventListener('change', () => {
-              const path = comp.value?.['@path'];
-              if (typeof path === 'string') {
-                setByPointer(surface.dataModel, path, input.checked);
-              }
-            });
-            const text = document.createElement('span');
-            text.textContent = String(resolveDynamicValue(comp.label, surface.dataModel) ?? '');
-            wrap.append(input, text);
-            return wrap;
-          }
-
-          case 'ChoicePicker': {
-            const wrap = document.createElement('div');
-            wrap.className = 'a2ui-choice-group';
-            const options = Array.isArray(comp.options) ? comp.options : [];
-            const selected = resolveDynamicValue(comp.value, surface.dataModel);
-            for (const opt of options) {
-              const optVal = opt?.value ?? opt;
-              const optLabel = String(resolveDynamicValue(opt?.label ?? optVal, surface.dataModel) ?? '');
-              const chip = document.createElement('button');
-              chip.type = 'button';
-              chip.className = 'a2ui-btn a2ui-btn-default';
-              chip.setAttribute('aria-pressed', String(selected === optVal));
-              chip.textContent = optLabel;
-              chip.addEventListener('click', () => {
-                const path = comp.value?.['@path'];
-                if (typeof path === 'string') {
-                  setByPointer(surface.dataModel, path, optVal);
-                  renderSurface(surfaceId);
-                }
-              });
-              wrap.append(chip);
-            }
-            return wrap;
-          }
-
           default:
             return null;
         }
@@ -290,15 +187,13 @@ export function createA2uiProcessor({ onAction } = {}) {
       if (validateA2uiMessage(msg)) continue;
 
       if (msg.createSurface) {
-        const { surfaceId, catalogId, sendDataModel = false, dataModel, components } = msg.createSurface;
+        const { surfaceId, catalogId, dataModel, components } = msg.createSurface;
         if (surfaces.has(surfaceId)) continue;
         const surface = {
           id: surfaceId,
           catalogId: catalogId || '',
-          sendDataModel: Boolean(sendDataModel),
           dataModel: dataModel && typeof dataModel === 'object' ? structuredClone(dataModel) : {},
           components: new Map(),
-          errors: new Map(),
           tabSelection: new Map()
         };
         if (Array.isArray(components)) {
@@ -315,14 +210,7 @@ export function createA2uiProcessor({ onAction } = {}) {
         if (!surface) continue;
         for (const comp of components) {
           surface.components.set(comp.id, comp);
-          surface.errors.delete(comp.id);
         }
-        renderSurface(surfaceId);
-      } else if (msg.updateDataModel) {
-        const { surfaceId, path = '/', value } = msg.updateDataModel;
-        const surface = surfaces.get(surfaceId);
-        if (!surface) continue;
-        surface.dataModel = setByPointer(surface.dataModel, path, value);
         renderSurface(surfaceId);
       } else if (msg.deleteSurface) {
         const { surfaceId } = msg.deleteSurface;
@@ -344,66 +232,6 @@ export function createA2uiProcessor({ onAction } = {}) {
     renderSurface(surfaceId);
   }
 
-  function validateSurfaceChecks(surfaceId) {
-    const surface = surfaces.get(surfaceId);
-    if (!surface) return true;
-    const host = containers.get(surfaceId);
-    let firstInvalidInput = null;
-    let valid = true;
-
-    for (const [compId, comp] of surface.components) {
-      if (!Array.isArray(comp.checks) || !comp.checks.length) continue;
-      let failedMessage = '';
-      for (const check of comp.checks) {
-        const passed = Boolean(resolveDynamicValue(check?.condition, surface.dataModel));
-        if (!passed) {
-          failedMessage = String(check?.message || 'Invalid value.');
-          break;
-        }
-      }
-
-      if (failedMessage) {
-        valid = false;
-        surface.errors.set(compId, failedMessage);
-      } else {
-        surface.errors.delete(compId);
-      }
-
-      const fieldEl = host?.querySelector(`.a2ui-field[data-component-id="${CSS.escape(compId)}"]`);
-      if (fieldEl) {
-        const errEl = fieldEl.querySelector('.a2ui-field-error');
-        const inputEl = fieldEl.querySelector('.a2ui-input');
-        if (errEl) {
-          errEl.textContent = failedMessage;
-          errEl.hidden = !failedMessage;
-        }
-        if (inputEl) {
-          if (failedMessage) {
-            inputEl.setAttribute('aria-invalid', 'true');
-            if (!firstInvalidInput) firstInvalidInput = inputEl;
-          } else {
-            inputEl.removeAttribute('aria-invalid');
-          }
-        }
-      }
-    }
-
-    if (firstInvalidInput) {
-      firstInvalidInput.focus({ preventScroll: true });
-    }
-    return valid;
-  }
-
-  function getSurfaceDataValue(surfaceId, pointer) {
-    const surface = surfaces.get(surfaceId);
-    if (!surface) return undefined;
-    return getByPointer(surface.dataModel, pointer);
-  }
-
-  function hasSurface(surfaceId) {
-    return surfaces.has(surfaceId);
-  }
-
   function clear() {
     surfaces.clear();
     containers.clear();
@@ -412,9 +240,6 @@ export function createA2uiProcessor({ onAction } = {}) {
   return {
     processMessages,
     mountSurface,
-    validateSurfaceChecks,
-    getSurfaceDataValue,
-    hasSurface,
     clear
   };
 }

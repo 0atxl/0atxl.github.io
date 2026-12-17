@@ -236,7 +236,7 @@ html:is(.portfolio-chat-opening, .portfolio-chat-closing)::view-transition-group
   cursor: default;
 }
 
-.portfolio-chat-panel :is(button, a, input, textarea):focus-visible,
+.portfolio-chat-panel :is(button, a, input):focus-visible,
 .portfolio-chat-launcher:focus-visible {
   outline: 2px solid #1668ff;
   outline-offset: 2px;
@@ -444,7 +444,7 @@ html:is(.portfolio-chat-opening, .portfolio-chat-closing)::view-transition-group
   border: 1px solid var(--chat-border);
   border-radius: 10px;
   padding: 12px 13px;
-  background: var(--chat-surface);
+  background: transparent;
 }
 
 .a2ui-column {
@@ -676,16 +676,7 @@ html:is(.portfolio-chat-opening, .portfolio-chat-closing)::view-transition-group
   border: 1px solid var(--chat-border);
   border-radius: 10px;
   background: var(--chat-bg);
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.portfolio-chat-form:focus-within {
-  border-color: var(--chat-border-strong);
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
-}
-
-body.dark-mode .portfolio-chat-form:focus-within {
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+  transition: border-color 0.14s ease;
 }
 
 .portfolio-chat-form textarea {
@@ -704,7 +695,8 @@ body.dark-mode .portfolio-chat-form:focus-within {
   line-height: 22px;
 }
 
-.portfolio-chat-form textarea:focus {
+.portfolio-chat-form textarea:focus,
+.portfolio-chat-form textarea:focus-visible {
   outline: none;
 }
 

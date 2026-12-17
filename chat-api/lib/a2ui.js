@@ -1,4 +1,4 @@
-// Pure browser + Node ESM A2UI v1.0 protocol helpers, validation, and portfolio surface builders.
+// Minimal pure browser + Node ESM A2UI v1.0 protocol helpers, validation, and surface builders.
 
 export const A2UI_VERSION = '1.0';
 export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
@@ -7,28 +7,13 @@ export const ALLOWED_COMPONENT_TYPES = new Set([
   'Column',
   'Row',
   'Card',
-  'List',
   'Tabs',
   'Divider',
   'Text',
-  'Button',
-  'TextField',
-  'CheckBox',
-  'ChoicePicker'
+  'Button'
 ]);
 
-const MESSAGE_KEYS = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'];
-const ALLOWED_LLM_COMPONENTS = new Set([
-  'Card',
-  'Column',
-  'Row',
-  'List',
-  'Tabs',
-  'Divider',
-  'Text',
-  'Button',
-  'ChoicePicker'
-]);
+const MESSAGE_KEYS = ['createSurface', 'updateComponents', 'deleteSurface'];
 const ALLOWED_LLM_EVENTS = new Set(['ask_question', 'open_message_composer']);
 const VALID_COMPONENT_ID_RE = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -68,82 +53,20 @@ export function sanitizeActionUrl(rawUrl) {
   }
 }
 
-export function parseJsonPointer(pointer) {
-  if (pointer === '' || pointer === '/') return [];
-  if (typeof pointer !== 'string' || !pointer.startsWith('/')) return null;
-  return pointer
-    .slice(1)
-    .split('/')
-    .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
-}
-
-export function getByPointer(root, pointer) {
-  const parts = parseJsonPointer(pointer);
-  if (!parts) return undefined;
-  let cur = root;
-  for (const part of parts) {
-    if (cur == null || typeof cur !== 'object' || FORBIDDEN_KEYS.has(part)) return undefined;
-    if (Array.isArray(cur)) {
-      const idx = Number(part);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= cur.length) return undefined;
-      cur = cur[idx];
-    } else {
-      cur = Object.hasOwn(cur, part) ? cur[part] : undefined;
-    }
-  }
-  return cur;
-}
-
-export function setByPointer(root, pointer, value) {
-  const parts = parseJsonPointer(pointer);
-  if (!parts) return root;
-  if (parts.length === 0) {
-    return value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
-  }
-
-  const base = root && typeof root === 'object' && !Array.isArray(root) ? root : {};
-  let cur = base;
-  for (let i = 0; i < parts.length - 1; i++) {
-    const key = parts[i];
-    if (FORBIDDEN_KEYS.has(key)) return base;
-    if (!cur[key] || typeof cur[key] !== 'object') {
-      cur[key] = {};
-    }
-    cur = cur[key];
-  }
-
-  const leaf = parts[parts.length - 1];
-  if (FORBIDDEN_KEYS.has(leaf)) return base;
-  if (value === null) {
-    delete cur[leaf];
-  } else {
-    cur[leaf] = value;
-  }
-  return base;
-}
-
 export function resolveDynamicValue(val, dataModel) {
   if (val == null || typeof val !== 'object') return val;
   if (Array.isArray(val)) return val.map((item) => resolveDynamicValue(item, dataModel));
 
   if (typeof val['@path'] === 'string') {
-    const resolved = getByPointer(dataModel, val['@path']);
-    return resolved === undefined ? '' : resolved;
-  }
-
-  if (val['@call'] === 'required') {
-    const target = resolveDynamicValue(val.args?.value, dataModel);
-    if (typeof target === 'string') return target.trim().length > 0;
-    if (Array.isArray(target)) return target.length > 0;
-    return target !== null && target !== undefined && target !== false;
-  }
-
-  if (val['@call'] === 'length') {
-    const target = resolveDynamicValue(val.args?.value, dataModel);
-    const len = typeof target === 'string' || Array.isArray(target) ? target.length : 0;
-    const min = typeof val.args?.min === 'number' ? val.args.min : 0;
-    const max = typeof val.args?.max === 'number' ? val.args.max : Infinity;
-    return len >= min && len <= max;
+    const pointer = val['@path'];
+    if (!pointer.startsWith('/')) return '';
+    let cur = dataModel;
+    for (const raw of pointer.slice(1).split('/')) {
+      const part = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+      if (cur == null || typeof cur !== 'object' || FORBIDDEN_KEYS.has(part)) return '';
+      cur = Object.hasOwn(cur, part) ? cur[part] : undefined;
+    }
+    return cur === undefined ? '' : cur;
   }
 
   return val;
@@ -224,13 +147,6 @@ export function validateA2uiMessage(msg) {
       const err = validateComponent(comp);
       if (err) return err;
     }
-  } else if (kind === 'updateDataModel') {
-    if (!Object.hasOwn(body, 'value') || body.value === undefined) {
-      return 'updateDataModel.value is required in v1.0.';
-    }
-    if (body.path !== undefined && parseJsonPointer(body.path) === null) {
-      return `Invalid JSON Pointer path: ${String(body.path)}`;
-    }
   }
 
   return null;
@@ -306,9 +222,6 @@ function validateLlmConstraints(messages, isAllowedUrl) {
     const byId = new Set(components.map((c) => c.id));
 
     for (const comp of components) {
-      if (!ALLOWED_LLM_COMPONENTS.has(comp.component)) {
-        return `Component not allowed in LLM output: ${comp.component}`;
-      }
       if (comp.component === 'Tabs') {
         if (!Array.isArray(comp.tabs) || comp.tabs.length === 0) {
           return 'Tabs requires at least one tab.';
@@ -329,10 +242,8 @@ function validateLlmConstraints(messages, isAllowedUrl) {
           return `URL not allowlisted in LLM output: ${String(resolvedUrl)}`;
         }
       }
-      if (comp.action?.event) {
-        if (!ALLOWED_LLM_EVENTS.has(comp.action.event.name)) {
-          return `Disallowed event name in LLM output: ${String(comp.action.event.name)}`;
-        }
+      if (comp.action?.event && !ALLOWED_LLM_EVENTS.has(comp.action.event.name)) {
+        return `Disallowed event name in LLM output: ${String(comp.action.event.name)}`;
       }
     }
   }
@@ -373,21 +284,15 @@ export function extractA2uiFromMarkerBuffer(markerBuffer, options = {}) {
   for (let pos = i; pos < text.length; pos++) {
     const ch = text[pos];
     if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === '\\') {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
       continue;
     }
 
-    if (ch === '"') {
-      inString = true;
-    } else if (ch === '[' || ch === '{') {
-      depth++;
-    } else if (ch === ']' || ch === '}') {
+    if (ch === '"') inString = true;
+    else if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') {
       depth--;
       if (depth === 0) {
         end = pos + 1;
@@ -409,9 +314,7 @@ export function retargetA2uiSurfaceIds(messages, suffix) {
   const idMap = new Map();
 
   const mapSurfaceId = (id) => {
-    if (!idMap.has(id)) {
-      idMap.set(id, `${id}_${cleanSuffix}`);
-    }
+    if (!idMap.has(id)) idMap.set(id, `${id}_${cleanSuffix}`);
     return idMap.get(id);
   };
 
@@ -465,11 +368,7 @@ function makeOpenUrlButton(id, label, url, variant = 'default') {
         }
       }
     },
-    {
-      id: labelId,
-      component: 'Text',
-      text: `${label} ↗`
-    }
+    { id: labelId, component: 'Text', text: `${label} ↗` }
   ];
 }
 
@@ -489,282 +388,7 @@ function makeEventButton(id, label, eventName, { variant = 'default', userMessag
         }
       }
     },
-    {
-      id: labelId,
-      component: 'Text',
-      text: label
-    }
-  ];
-}
-
-export function buildContactSurface({
-  surfaceId = makeSurfaceId('contact', 'card'),
-  mode = 'offer',
-  draft = '',
-  sender = '',
-  contactDoc = null
-} = {}) {
-  if (mode === 'compose') {
-    const components = [
-      { id: 'root', component: 'Card', child: 'compose_col' },
-      {
-        id: 'compose_col',
-        component: 'Column',
-        children: ['compose_heading', 'field_message', 'field_sender', 'compose_actions']
-      },
-      {
-        id: 'compose_heading',
-        component: 'Text',
-        variant: 'caption',
-        text: 'Direct message to Atul'
-      },
-      {
-        id: 'field_message',
-        component: 'TextField',
-        label: 'Message',
-        placeholder: 'Write your message for Atul...',
-        variant: 'longText',
-        value: { '@path': '/message' },
-        checks: [
-          {
-            condition: { '@call': 'length', args: { value: { '@path': '/message' }, min: 2, max: 1000 } },
-            message: 'Please write at least 2 characters.'
-          }
-        ]
-      },
-      {
-        id: 'field_sender',
-        component: 'TextField',
-        label: 'Your name & reply contact',
-        placeholder: 'Name (and optional email or @handle)',
-        variant: 'shortText',
-        value: { '@path': '/sender' },
-        checks: [
-          {
-            condition: { '@call': 'required', args: { value: { '@path': '/sender' } } },
-            message: 'Please share your name or handle so Atul knows who reached out.'
-          }
-        ]
-      },
-      {
-        id: 'compose_actions',
-        component: 'Row',
-        justify: 'start',
-        children: ['btn_send', 'btn_cancel']
-      },
-      ...makeEventButton('btn_send', 'Send message', 'send_direct_message', {
-        variant: 'primary',
-        userMessage: 'Send message to Atul',
-        context: {
-          message: { '@path': '/message' },
-          sender: { '@path': '/sender' }
-        }
-      }),
-      ...makeEventButton('btn_cancel', 'Cancel', 'cancel_message_composer', {
-        variant: 'borderless',
-        userMessage: 'Cancel'
-      })
-    ];
-
-    return [
-      {
-        version: A2UI_VERSION,
-        createSurface: {
-          surfaceId,
-          catalogId: BASIC_CATALOG_ID,
-          sendDataModel: false,
-          components,
-          dataModel: {
-            message: String(draft ?? ''),
-            sender: String(sender ?? '')
-          }
-        }
-      }
-    ];
-  }
-
-  const components = [
-    { id: 'root', component: 'Row', justify: 'start', children: ['btn_compose'] },
-    ...makeEventButton('btn_compose', 'Message Atul directly', 'open_message_composer', {
-      variant: 'primary',
-      userMessage: 'Message Atul directly'
-    })
-  ];
-
-  return [
-    {
-      version: A2UI_VERSION,
-      createSurface: {
-        surfaceId,
-        catalogId: BASIC_CATALOG_ID,
-        sendDataModel: false,
-        components
-      }
-    }
-  ];
-}
-
-export function buildMessageStatusUpdate({
-  surfaceId,
-  status = 'sent',
-  message = '',
-  sender = '',
-  errorText = ''
-}) {
-  if (status === 'sending') {
-    return [
-      {
-        version: A2UI_VERSION,
-        updateComponents: {
-          surfaceId,
-          components: [
-            { id: 'root', component: 'Card', child: 'sending_text' },
-            { id: 'sending_text', component: 'Text', variant: 'caption', text: 'Sending message to Atul...' }
-          ]
-        }
-      }
-    ];
-  }
-
-  if (status === 'cancelled') {
-    return [
-      {
-        version: A2UI_VERSION,
-        updateComponents: {
-          surfaceId,
-          components: [
-            { id: 'root', component: 'Card', child: 'cancelled_text' },
-            { id: 'cancelled_text', component: 'Text', variant: 'caption', text: 'Message cancelled.' }
-          ]
-        }
-      }
-    ];
-  }
-
-  if (status === 'error') {
-    return [
-      {
-        version: A2UI_VERSION,
-        updateComponents: {
-          surfaceId,
-          components: [
-            { id: 'root', component: 'Card', child: 'err_col' },
-            {
-              id: 'err_col',
-              component: 'Column',
-              children: ['err_title', 'err_actions']
-            },
-            {
-              id: 'err_title',
-              component: 'Text',
-              variant: 'body',
-              text: errorText || 'Couldn’t deliver your message right now. You can email hello@atulk.me instead.'
-            },
-            {
-              id: 'err_actions',
-              component: 'Row',
-              children: ['btn_retry_compose', 'btn_fallback_email']
-            },
-            ...makeEventButton('btn_retry_compose', 'Edit & retry', 'open_message_composer', {
-              variant: 'default',
-              userMessage: 'Edit draft',
-              context: { message, sender }
-            }),
-            ...makeOpenUrlButton('btn_fallback_email', 'Email', 'mailto:hello@atulk.me', 'borderless')
-          ]
-        }
-      }
-    ];
-  }
-
-  return [
-    {
-      version: A2UI_VERSION,
-      updateComponents: {
-        surfaceId,
-        components: [
-          { id: 'root', component: 'Card', child: 'sent_col' },
-          {
-            id: 'sent_col',
-            component: 'Column',
-            children: ['sent_status', 'sent_sender', 'sent_body']
-          },
-          {
-            id: 'sent_status',
-            component: 'Text',
-            variant: 'h5',
-            text: 'Sent — Atul will see your message shortly.'
-          },
-          {
-            id: 'sent_sender',
-            component: 'Text',
-            variant: 'caption',
-            text: { '@path': '/senderLabel' }
-          },
-          {
-            id: 'sent_body',
-            component: 'Text',
-            variant: 'body',
-            text: { '@path': '/messagePreview' }
-          }
-        ]
-      }
-    },
-    {
-      version: A2UI_VERSION,
-      updateDataModel: {
-        surfaceId,
-        path: '/',
-        value: {
-          senderLabel: sender ? `From: ${sender}` : '',
-          messagePreview: message.length > 220 ? `${message.slice(0, 220).trim()}…` : message
-        }
-      }
-    }
-  ];
-}
-
-export function buildProjectsOverviewSurface({
-  surfaceId = makeSurfaceId('projects', 'picker'),
-  projects = []
-} = {}) {
-  if (!projects.length) return [];
-
-  const btnIds = [];
-  const components = [
-    {
-      id: 'root',
-      component: 'Row',
-      justify: 'start',
-      children: btnIds
-    }
-  ];
-
-  for (const project of projects) {
-    const btnId = toComponentId(`proj_btn_${project.id}`);
-    btnIds.push(btnId);
-    components.push(
-      ...makeEventButton(btnId, project.title, 'ask_question', {
-        variant: 'default',
-        userMessage: `Tell me about ${project.title}`,
-        context: {
-          projectId: project.id,
-          question: `How does ${project.title} work?`
-        }
-      })
-    );
-  }
-
-  return [
-    {
-      version: A2UI_VERSION,
-      createSurface: {
-        surfaceId,
-        catalogId: BASIC_CATALOG_ID,
-        sendDataModel: false,
-        components
-      }
-    }
+    { id: labelId, component: 'Text', text: label }
   ];
 }
 
@@ -814,136 +438,10 @@ function buildSingleProjectComponents(prefix, note, repoMeta) {
 
   if (actionIds.length) {
     children.push(actionsId);
-    components.push({
-      id: actionsId,
-      component: 'Row',
-      justify: 'start',
-      children: actionIds
-    });
+    components.push({ id: actionsId, component: 'Row', justify: 'start', children: actionIds });
   }
 
   return { children, components };
-}
-
-export function buildProjectCardSurface({
-  surfaceId,
-  note,
-  repoMeta = null
-} = {}) {
-  if (!note) return [];
-  const metaLine = formatRepoMetaLine(repoMeta);
-  if (!metaLine) return [];
-
-  const resolvedSurfaceId = surfaceId || makeSurfaceId('project', note.id);
-  return [
-    {
-      version: A2UI_VERSION,
-      createSurface: {
-        surfaceId: resolvedSurfaceId,
-        catalogId: BASIC_CATALOG_ID,
-        sendDataModel: false,
-        components: [
-          {
-            id: 'root',
-            component: 'Text',
-            variant: 'caption',
-            text: `${note.title} on GitHub: ${metaLine}`
-          }
-        ]
-      }
-    }
-  ];
-}
-
-export function buildComparisonSurface({
-  surfaceId = makeSurfaceId('compare', 'projects'),
-  notes = [],
-  repoMetaByProjectId = null
-} = {}) {
-  const list = notes.slice(0, 3);
-  if (list.length < 2) return [];
-
-  const tabs = [];
-  const components = [
-    { id: 'root', component: 'Card', child: 'compare_tabs' },
-    { id: 'compare_tabs', component: 'Tabs', tabs }
-  ];
-
-  for (const note of list) {
-    const colId = toComponentId(`tab_${note.id}_col`);
-    const { children, components: inner } = buildSingleProjectComponents(
-      `tab_${note.id}`,
-      note,
-      repoMetaByProjectId?.[note.id]
-    );
-    tabs.push({ title: note.title, child: colId });
-    components.push({ id: colId, component: 'Column', children });
-    components.push(...inner);
-  }
-
-  return [
-    {
-      version: A2UI_VERSION,
-      createSurface: {
-        surfaceId,
-        catalogId: BASIC_CATALOG_ID,
-        sendDataModel: false,
-        components
-      }
-    }
-  ];
-}
-
-export function buildProfilesSurface({
-  surfaceId = makeSurfaceId('profiles', 'links'),
-  doc = null
-} = {}) {
-  const links = Array.isArray(doc?.links) ? doc.links : [];
-  if (!links.length) return [];
-
-  const btnIds = [];
-  const components = [
-    { id: 'root', component: 'Card', child: 'profiles_col' },
-    {
-      id: 'profiles_col',
-      component: 'Column',
-      children: ['profiles_caption', 'profiles_row']
-    },
-    {
-      id: 'profiles_caption',
-      component: 'Text',
-      variant: 'caption',
-      text: 'Competitive programming'
-    },
-    {
-      id: 'profiles_row',
-      component: 'Row',
-      justify: 'start',
-      children: btnIds
-    }
-  ];
-
-  links.forEach((link, idx) => {
-    const safeUrl = sanitizeActionUrl(link?.url);
-    if (!safeUrl || !link?.title) return;
-    const btnId = toComponentId(`profile_${idx}`);
-    btnIds.push(btnId);
-    components.push(...makeOpenUrlButton(btnId, link.title, safeUrl, 'default'));
-  });
-
-  if (!btnIds.length) return [];
-
-  return [
-    {
-      version: A2UI_VERSION,
-      createSurface: {
-        surfaceId,
-        catalogId: BASIC_CATALOG_ID,
-        sendDataModel: false,
-        components
-      }
-    }
-  ];
 }
 
 const COMPARISON_QUERY_RE = /\b(compare|comparison|versus|vs\.?|difference|differences|differ|side[- ]by[- ]side)\b/i;
@@ -958,24 +456,14 @@ export function buildAnswerA2ui({
   allProjectNotes = [],
   projectIdSet,
   draft = '',
-  sender = '',
-  action = '',
   repoMetaByProjectId = null,
   question = '',
   surfacePrefix = 's'
 } = {}) {
+  if (draft) return undefined;
+
   const ids = Array.isArray(sourceIds) ? sourceIds : [];
   const resolveDoc = (id) => (notesById instanceof Map ? notesById.get(id) : notesById?.[id]);
-
-  if (draft || action === 'start_message') {
-    return buildContactSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, 'compose'),
-      mode: 'compose',
-      draft,
-      sender,
-      contactDoc: resolveDoc('contact')
-    });
-  }
 
   const projectDocs = [];
   const seenProjects = new Set();
@@ -1001,38 +489,109 @@ export function buildAnswerA2ui({
     }
   }
 
-  if (action === 'offer_message' || (ids.includes('contact') && projectDocs.length === 0)) {
-    return buildContactSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, 'contact'),
-      mode: 'offer',
-      contactDoc: resolveDoc('contact')
-    });
+  if (ids.includes('contact') && projectDocs.length === 0) {
+    return [
+      {
+        version: A2UI_VERSION,
+        createSurface: {
+          surfaceId: makeSurfaceId(surfacePrefix, 'contact'),
+          catalogId: BASIC_CATALOG_ID,
+          sendDataModel: false,
+          components: [
+            { id: 'root', component: 'Row', justify: 'start', children: ['btn_compose'] },
+            ...makeEventButton('btn_compose', 'Message Atul directly', 'open_message_composer', {
+              variant: 'primary',
+              userMessage: 'Message Atul directly'
+            })
+          ]
+        }
+      }
+    ];
   }
 
-  if (ids.includes('projects') && projectDocs.length === 0) {
-    return buildProjectsOverviewSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, 'projects'),
-      projects: allProjectNotes
-    });
+  if (ids.includes('projects') && projectDocs.length === 0 && allProjectNotes.length) {
+    const btnIds = [];
+    const components = [{ id: 'root', component: 'Row', justify: 'start', children: btnIds }];
+    for (const project of allProjectNotes) {
+      const btnId = toComponentId(`proj_btn_${project.id}`);
+      btnIds.push(btnId);
+      components.push(
+        ...makeEventButton(btnId, project.title, 'ask_question', {
+          variant: 'default',
+          userMessage: `Tell me about ${project.title}`,
+          context: {
+            projectId: project.id,
+            question: `How does ${project.title} work?`
+          }
+        })
+      );
+    }
+    return [
+      {
+        version: A2UI_VERSION,
+        createSurface: {
+          surfaceId: makeSurfaceId(surfacePrefix, 'projects'),
+          catalogId: BASIC_CATALOG_ID,
+          sendDataModel: false,
+          components
+        }
+      }
+    ];
   }
 
   if (projectDocs.length >= 2 && isComparisonQuery(question)) {
-    return buildComparisonSurface({
-      surfaceId: makeSurfaceId(surfacePrefix, 'compare'),
-      notes: projectDocs,
-      repoMetaByProjectId
-    });
+    const list = projectDocs.slice(0, 3);
+    const tabs = [];
+    const components = [
+      { id: 'root', component: 'Card', child: 'compare_tabs' },
+      { id: 'compare_tabs', component: 'Tabs', tabs }
+    ];
+    for (const note of list) {
+      const colId = toComponentId(`tab_${note.id}_col`);
+      const { children, components: inner } = buildSingleProjectComponents(
+        `tab_${note.id}`,
+        note,
+        repoMetaByProjectId?.[note.id]
+      );
+      tabs.push({ title: note.title, child: colId });
+      components.push({ id: colId, component: 'Column', children });
+      components.push(...inner);
+    }
+    return [
+      {
+        version: A2UI_VERSION,
+        createSurface: {
+          surfaceId: makeSurfaceId(surfacePrefix, 'compare'),
+          catalogId: BASIC_CATALOG_ID,
+          sendDataModel: false,
+          components
+        }
+      }
+    ];
   }
 
   if (repoMetaByProjectId && projectDocs.length >= 1) {
     const withMeta = projectDocs.find((doc) => repoMetaByProjectId[doc.id]);
-    if (withMeta) {
-      const card = buildProjectCardSurface({
-        surfaceId: makeSurfaceId(surfacePrefix, withMeta.id),
-        note: withMeta,
-        repoMeta: repoMetaByProjectId[withMeta.id]
-      });
-      return card.length ? card : undefined;
+    const metaLine = withMeta ? formatRepoMetaLine(repoMetaByProjectId[withMeta.id]) : '';
+    if (withMeta && metaLine) {
+      return [
+        {
+          version: A2UI_VERSION,
+          createSurface: {
+            surfaceId: makeSurfaceId(surfacePrefix, withMeta.id),
+            catalogId: BASIC_CATALOG_ID,
+            sendDataModel: false,
+            components: [
+              {
+                id: 'root',
+                component: 'Text',
+                variant: 'caption',
+                text: `${withMeta.title} on GitHub: ${metaLine}`
+              }
+            ]
+          }
+        }
+      ];
     }
   }
 

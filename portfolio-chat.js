@@ -1,15 +1,9 @@
-import {
-  buildFallbackAnswer,
-  matchFastPath,
-  normalizeCacheKey,
-  starterPrompts
-} from './chat-api/lib/knowledge.js?v=14';
-import { advanceDraft, startDraft } from './chat-api/lib/compose.js?v=3';
+import { starterPrompts } from './chat-api/lib/knowledge.js?v=15';
 import {
   collectOpenUrls,
   retargetA2uiSurfaceIds
-} from './chat-api/lib/a2ui.js?v=2';
-import { createA2uiProcessor } from './portfolio-a2ui.js?v=2';
+} from './chat-api/lib/a2ui.js?v=3';
+import { createA2uiProcessor } from './portfolio-a2ui.js?v=3';
 
 const launcher = document.querySelector('#portfolio-chat-launcher');
 const panel = document.querySelector('#portfolio-chat');
@@ -23,11 +17,11 @@ const status = document.querySelector('#portfolio-chat-status');
 const phoneLayout = matchMedia('(max-width: 820px), (max-height: 520px) and (pointer: coarse)');
 const visualViewport = window.visualViewport;
 
-const CACHE_PREFIX = 'atulk-chat:v11:';
-const CACHE_TTL_MS = 30 * 60 * 1000;
 const INTRO_TEXT = log.querySelector('.portfolio-chat-intro').textContent;
 const DEFAULT_PLACEHOLDER = questionInput.placeholder;
-const DEFAULT_MAX_LENGTH = 400;
+const DEFAULT_MAX_LENGTH = 500;
+const EXPLICIT_SEND_RE = /^(?:(?:yes|yeah|yep|sure|ok|okay)\s+)?(?:send|deliver)(?:\s+(?:it|this|the\s+(?:message|note|draft)))?(?:\s+to\s+(?:atul|him))?(?:\s+now)?(?:\s+please)?$|^yes(?:\s+please)?$|^send\s+it$/i;
+
 const history = [];
 let chatOpen = false;
 let restingHeight = 0;
@@ -35,7 +29,7 @@ let restingWidth = 0;
 let suggestionsEl = null;
 let activeInlineActionsEl = null;
 let clientSurfaceTurn = 0;
-let messageFlow = null;
+let activeDraft = null;
 const a2ui = createA2uiProcessor({ onAction: handleA2uiAction });
 
 function isScrolledNearEnd() {
@@ -45,7 +39,6 @@ function isScrolledNearEnd() {
 function fitPhoneChat() {
   if (panel.hidden || !phoneLayout.matches) return;
 
-  // Mobile keyboards can resize the visual viewport without moving fixed elements.
   const height = visualViewport?.height ?? window.innerHeight;
   const top = Math.max(0, visualViewport?.offsetTop ?? 0);
   const bottom = Math.max(0, window.innerHeight - top - height);
@@ -94,31 +87,6 @@ function showStatus(message = '') {
 function updateClearVisibility() {
   if (clearBtn) {
     clearBtn.hidden = history.length === 0 && !log.querySelector('.portfolio-chat-question');
-  }
-}
-
-function readClientCache(key) {
-  if (!key) return null;
-  try {
-    const raw = sessionStorage.getItem(`${CACHE_PREFIX}${key}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || Date.now() - parsed.at > CACHE_TTL_MS) {
-      sessionStorage.removeItem(`${CACHE_PREFIX}${key}`);
-      return null;
-    }
-    return parsed.value;
-  } catch {
-    return null;
-  }
-}
-
-function writeClientCache(key, value) {
-  if (!key) return;
-  try {
-    sessionStorage.setItem(`${CACHE_PREFIX}${key}`, JSON.stringify({ at: Date.now(), value }));
-  } catch {
-    // Ignore storage quota / privacy mode failures.
   }
 }
 
@@ -290,13 +258,17 @@ async function consumeSseResponse(response, { onDelta, onStatus, onA2ui }) {
   return finalPayload;
 }
 
-async function requestAnswer({ question, actionEnvelope }, callbacks) {
+async function requestAnswer({ question, actionEnvelope, draft }, callbacks) {
   const endpoint = panel.dataset.endpoint;
-  if (!endpoint) return buildFallbackAnswer(question, history);
+  if (!endpoint) throw new Error('Assistant endpoint is not configured.');
+
+  const payloadDraft = draft?.message
+    ? { message: draft.message, ...(draft.sender ? { sender: draft.sender } : {}) }
+    : undefined;
 
   const requestBody = actionEnvelope
-    ? { action: actionEnvelope, history: history.slice(-6), stream: true }
-    : { question, history: history.slice(-6), stream: true };
+    ? { action: actionEnvelope, history: history.slice(-10), ...(payloadDraft ? { draft: payloadDraft } : {}), stream: true }
+    : { question, history: history.slice(-10), ...(payloadDraft ? { draft: payloadDraft } : {}), stream: true };
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -331,7 +303,7 @@ function recordTurn(question, answer) {
   const summary = Array.isArray(answer.paragraphs) ? answer.paragraphs.join(' ').slice(0, 500) : '';
   const sourceIds = Array.isArray(answer.sourceIds) ? answer.sourceIds.slice(0, 4) : [];
   history.push({ q: question, a: summary, sourceIds });
-  if (history.length > 6) history.shift();
+  if (history.length > 10) history.shift();
   updateClearVisibility();
 }
 
@@ -365,72 +337,71 @@ function clearInlineActions() {
   }
 }
 
-function resetMessageFlow() {
-  messageFlow = null;
+function clearActiveDraft() {
+  activeDraft = null;
   questionInput.placeholder = DEFAULT_PLACEHOLDER;
   questionInput.maxLength = DEFAULT_MAX_LENGTH;
   clearInlineActions();
 }
 
-function quickReplies(labels) {
+function quickReplies(actions) {
   clearInlineActions();
   const group = document.createElement('div');
   group.className = 'portfolio-chat-inline-actions';
-  for (const label of labels) {
+  for (const { label, onClick } of actions) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'portfolio-chat-chip';
     button.textContent = label;
-    button.addEventListener('click', () => askQuestion(label));
+    button.addEventListener('click', () => {
+      if (submit.disabled) return;
+      onClick();
+    });
     group.append(button);
   }
   activeInlineActionsEl = group;
   log.append(group);
 }
 
-// The same text field handles regular questions, AI-generated drafts and direct notes.
-function presentDraft(state, box = createAnswerContainer(), { justTyped = false, introParagraphs = [] } = {}) {
-  messageFlow = state;
-  const { step, message, sender, prefill } = state;
-  const writing = step === 'message';
-  const naming = step === 'name';
-  questionInput.maxLength = writing ? 1000 : naming ? 160 : DEFAULT_MAX_LENGTH;
-  questionInput.placeholder = writing
-    ? (prefill ? 'Update your note below, or type Cancel…' : 'Your note to Atul…')
-    : naming ? 'Name and optional contact…' : 'Send it, edit, or ask for a tweak…';
-  questionInput.value = prefill || '';
-  const hasIntro = Array.isArray(introParagraphs) && introParagraphs.length > 0;
-  const fallbackPrompt = writing
-    ? (prefill ? 'Update your note below, or type Cancel.' : 'What would you like to tell Atul? I’ll show you the note before sending it.')
-    : naming ? 'Who’s it from? Include an email or handle if you’d like a reply.' : 'Send this to Atul? You can also ask me to tweak it or cancel.';
-  box.replaceChildren();
-  if (hasIntro) {
-    for (const text of introParagraphs.slice(0, 2)) {
-      if (typeof text !== 'string' || !text.trim()) continue;
-      const p = document.createElement('p');
-      p.textContent = text;
-      box.append(p);
-    }
+function draftActionButtons(hasSender) {
+  const buttons = [];
+  if (hasSender) {
+    buttons.push({ label: 'Send it', onClick: confirmAndSend });
   }
-  if (message && !(naming && justTyped)) {
-    const preview = document.createElement('blockquote');
-    const byline = document.createElement('small');
-    byline.textContent = sender ? `From ${sender}` : 'Draft for Atul';
-    preview.append(byline, document.createTextNode(message));
-    box.append(preview);
-  }
-  if (!hasIntro) {
-    const line = document.createElement('p');
-    line.textContent = fallbackPrompt;
-    box.append(line);
-  }
-  quickReplies(writing ? ['Cancel'] : naming ? ['Edit', 'Cancel'] : ['Send it', 'Edit', 'Change name', 'Cancel']);
+  buttons.push({ label: 'Cancel', onClick: cancelActiveDraft });
+  return buttons;
+}
+
+function renderDraftPreview(box, draft) {
+  const preview = document.createElement('blockquote');
+  const byline = document.createElement('small');
+  byline.textContent = draft.sender ? `From ${draft.sender}` : 'Draft for Atul';
+  preview.append(byline, document.createTextNode(draft.message));
+  box.append(preview);
+
+  questionInput.placeholder = draft.sender
+    ? 'Send it, or ask for any change…'
+    : 'Reply with your name or tweak the draft…';
+  quickReplies(draftActionButtons(Boolean(draft.sender)));
+}
+
+function cancelActiveDraft() {
+  if (!activeDraft) return;
+  clearActiveDraft();
+  showQuestion('Cancel');
+  showStatus();
+  renderFinalAnswer(createAnswerContainer(), { paragraphs: ['Nothing sent.'], sources: [] });
   log.scrollTop = log.scrollHeight;
-  questionInput.focus({ preventScroll: true });
-  if (writing && prefill && typeof questionInput.setSelectionRange === 'function') {
-    const end = questionInput.value.length;
-    questionInput.setSelectionRange(end, end);
-  }
+}
+
+async function confirmAndSend() {
+  if (!activeDraft?.message || !activeDraft?.sender || submit.disabled) return;
+  const draftToSend = activeDraft;
+  showQuestion('Send it');
+  questionInput.value = '';
+  showStatus();
+  clearInlineActions();
+  await deliverDraft(draftToSend);
 }
 
 async function deliverDraft({ message, sender }) {
@@ -456,14 +427,15 @@ async function deliverDraft({ message, sender }) {
       if (typeof data?.error === 'string') failure = data.error;
       throw new Error();
     }
-    resetMessageFlow();
+    clearActiveDraft();
     renderFinalAnswer(box, { paragraphs: ['Sent to Atul.'], sources: [] });
   } catch {
+    activeDraft = { message, sender };
     renderFinalAnswer(box, {
       paragraphs: [failure],
       sources: [{ title: 'Email Atul', url: 'mailto:hello@atulk.me' }]
     });
-    presentDraft(startDraft(message, sender));
+    quickReplies(draftActionButtons(true));
   } finally {
     log.removeAttribute('aria-busy');
     submit.disabled = false;
@@ -475,84 +447,40 @@ async function deliverDraft({ message, sender }) {
 async function handleA2uiAction(envelope) {
   const act = envelope?.action;
   if (submit.disabled || !act?.name) return;
-  if (messageFlow && messageFlow.step !== 'offer') {
-    showStatus('Finish or cancel your note first.');
-    return;
-  }
   if (act.name === 'open_message_composer') {
-    showQuestion('Message Atul');
-    showStatus();
-    presentDraft(startDraft());
+    await askQuestion('I want to leave Atul a message.', { displayLabel: 'Message Atul' });
   } else if (act.name === 'ask_question') {
-    resetMessageFlow();
     const question = String(act.context?.question || act.userMessage || '').trim();
-    if (question) await askQuestion(question, { actionEnvelope: envelope, displayLabel: act.userMessage || question });
+    if (question) {
+      await askQuestion(question, { actionEnvelope: envelope, displayLabel: act.userMessage || question });
+    }
   }
 }
 
 function finishAnswer(box, question, answer) {
-  // Legacy servers include a separate form with the draft. Keep any natural AI
-  // reply above the preview card while the normal input controls confirmation.
-  if (answer.draft || answer.action === 'start_message') {
-    const mergedSender = answer.sender?.trim() || messageFlow?.sender || '';
-    const introParagraphs = answer.mode === 'ai' && Array.isArray(answer.paragraphs) ? answer.paragraphs : [];
-    presentDraft(startDraft(answer.draft?.trim(), mergedSender), box, { introParagraphs });
-    return;
-  }
-  renderFinalAnswer(box, answer);
+  const hasDraftUpdate = Boolean(answer.draft || answer.sender);
+  renderFinalAnswer(box, hasDraftUpdate ? { paragraphs: answer.paragraphs, sources: [] } : answer);
   recordTurn(question, answer);
-  if (answer.action === 'offer_message' || answer.sourceIds?.includes('contact')) {
-    messageFlow = { step: 'offer' };
-  }
-  log.scrollTop = log.scrollHeight;
-}
 
-async function draftWithAi(prompt, fallbackState, { preserveSender = '' } = {}) {
-  showStatus();
-  submit.disabled = true;
-  log.setAttribute('aria-busy', 'true');
-  const box = createAnswerContainer({ streaming: true });
-  let streamed = '';
-  log.scrollTop = log.scrollHeight;
-
-  try {
-    const answer = await requestAnswer({ question: prompt }, {
-      onStatus(text) {
-        if (!streamed) renderToolStatus(box, text);
-      },
-      onDelta(delta) {
-        streamed += delta;
-        renderStreamingText(box, streamed);
-      }
-    });
-    if (answer?.draft) {
-      const sender = answer.sender?.trim() || preserveSender || '';
-      const introParagraphs = answer.mode === 'ai' && Array.isArray(answer.paragraphs) ? answer.paragraphs : [];
-      presentDraft(startDraft(answer.draft.trim(), sender), box, { introParagraphs });
-      return;
+  if (answer.clearDraft) {
+    clearActiveDraft();
+  } else if (hasDraftUpdate) {
+    const message = (answer.draft || activeDraft?.message || '').trim();
+    const sender = (answer.sender || activeDraft?.sender || '').trim();
+    if (message) {
+      activeDraft = { message, sender };
+      renderDraftPreview(box, activeDraft);
     }
-    if (fallbackState.step === 'confirm' && Array.isArray(answer?.paragraphs) && answer.paragraphs.length) {
-      renderFinalAnswer(box, answer);
-      messageFlow = fallbackState;
-      quickReplies(['Send it', 'Edit', 'Change name', 'Cancel']);
-      return;
-    }
-    presentDraft(fallbackState, box);
-  } catch {
-    presentDraft(fallbackState, box);
-    if (fallbackState.step === 'confirm') {
-      showStatus('Couldn’t reach live assistant — showing your current draft.');
-    }
-  } finally {
-    log.removeAttribute('aria-busy');
-    submit.disabled = false;
-    log.scrollTop = log.scrollHeight;
+  } else if (activeDraft?.message) {
+    quickReplies(draftActionButtons(Boolean(activeDraft.sender)));
   }
+
+  log.scrollTop = log.scrollHeight;
 }
 
 function clearChat() {
   if (submit.disabled) return;
-  resetMessageFlow();
+  clearActiveDraft();
   questionInput.value = '';
   a2ui.clear();
   history.length = 0;
@@ -572,37 +500,14 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   const question = rawQuestion.trim();
   if (!question || submit.disabled) return;
 
-  if (!actionEnvelope && messageFlow) {
-    const next = advanceDraft(messageFlow, question);
-    if (next.step === 'chat') {
-      resetMessageFlow();
-    } else {
-      showStatus(next.error);
-      if (next.error) return;
-      showQuestion(question);
-      questionInput.value = '';
-      clearInlineActions();
-      if (next.step === 'send') {
-        await deliverDraft(next);
-      } else if (next.step === 'cancel') {
-        resetMessageFlow();
-        renderFinalAnswer(createAnswerContainer(), { paragraphs: ['Nothing sent.'], sources: [] });
-      } else if (next.step === 'revise') {
-        const revisePrompt = `Please revise this draft message for Atul (from ${next.sender || 'a visitor'}):\nCurrent draft: "${next.message}"\nRequested change: ${next.instruction}`;
-        await draftWithAi(revisePrompt, startDraft(next.message, next.sender), {
-          preserveSender: next.sender
-        });
-      } else if (next.needsAiDraft) {
-        const cleanFallback = startDraft(next.message, next.sender);
-        await draftWithAi(next.rawRequest, cleanFallback, {
-          preserveSender: next.sender
-        });
-      } else {
-        presentDraft(next, createAnswerContainer(), { justTyped: messageFlow.step === 'message' });
-      }
-      log.scrollTop = log.scrollHeight;
-      return;
-    }
+  // One tiny deterministic safety gate: only explicit confirmation on a visible complete draft triggers delivery.
+  if (!actionEnvelope && activeDraft?.message && activeDraft?.sender && EXPLICIT_SEND_RE.test(question)) {
+    showQuestion(question);
+    questionInput.value = '';
+    showStatus();
+    clearInlineActions();
+    await deliverDraft(activeDraft);
+    return;
   }
 
   if (suggestionsEl) {
@@ -616,24 +521,6 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   showStatus();
   log.scrollTop = log.scrollHeight;
 
-  // Layer 1: 0ms client-side deterministic fast-path.
-  const fast = matchFastPath(question, history);
-  if (fast) {
-    const box = createAnswerContainer();
-    finishAnswer(box, question, fast);
-    return;
-  }
-
-  // Layer 1.5: 0ms client-side session cache for repeated single-turn AI queries.
-  const cacheKey = history.length === 0 ? normalizeCacheKey(question) : '';
-  const cached = cacheKey ? readClientCache(cacheKey) : null;
-  if (cached) {
-    const box = createAnswerContainer();
-    finishAnswer(box, question, cached);
-    return;
-  }
-
-  // Layer 2: Live SSE streaming from Vercel -> Azure Foundry (gpt-6-luna + GitHub repo tools).
   submit.disabled = true;
   log.setAttribute('aria-busy', 'true');
   const box = createAnswerContainer({ streaming: true });
@@ -641,34 +528,32 @@ async function askQuestion(rawQuestion, { actionEnvelope = null, displayLabel = 
   log.scrollTop = log.scrollHeight;
 
   try {
-    const answer = await requestAnswer({ question, actionEnvelope }, {
-      onStatus(text) {
-        if (!streamed) renderToolStatus(box, text);
-      },
-      onDelta(delta) {
-        streamed += delta;
-        renderStreamingText(box, streamed);
+    const answer = await requestAnswer(
+      { question, actionEnvelope, draft: activeDraft },
+      {
+        onStatus(text) {
+          if (!streamed) renderToolStatus(box, text);
+        },
+        onDelta(delta) {
+          streamed += delta;
+          renderStreamingText(box, streamed);
+        }
       }
-    });
+    );
     finishAnswer(box, question, answer);
-    if (cacheKey && (answer.mode === 'ai' || answer.mode === 'guard') && !answer.draft) {
-      writeClientCache(cacheKey, {
-        paragraphs: answer.paragraphs,
-        sources: answer.sources,
-        sourceIds: answer.sourceIds,
-        ...(answer.a2ui?.length ? { a2ui: answer.a2ui } : {})
-      });
-    }
     showStatus(answer.notice || '');
   } catch (error) {
     if (error?.statusCode === 429) {
       box.remove();
       showStatus(error.message);
     } else {
-      // Layer 3: Client-side offline / network-failure fallback to curated notes.
-      const fallback = buildFallbackAnswer(question, history);
-      finishAnswer(box, question, fallback);
-      showStatus(fallback.notice || 'Showing curated portfolio notes right now.');
+      renderFinalAnswer(box, {
+        paragraphs: ['Couldn’t reach the assistant right now. You can email Atul at hello@atulk.me.'],
+        sources: [{ title: 'Email Atul', url: 'mailto:hello@atulk.me' }]
+      });
+      if (activeDraft?.message) {
+        quickReplies(draftActionButtons(Boolean(activeDraft.sender)));
+      }
     }
   } finally {
     log.removeAttribute('aria-busy');
