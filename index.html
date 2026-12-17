@@ -64,7 +64,7 @@
     </svg>"
     />
 
-    <link rel="stylesheet" href="./portfolio.css?v=7" />
+    <link rel="stylesheet" href="./portfolio.css?v=8" />
     <link rel="stylesheet" href="./portfolio-chat.css?v=10" />
     <link rel="stylesheet" href="./portfolio-resume.css?v=11" />
     <script src="./iso-engine.js?v=1"></script>
@@ -123,8 +123,8 @@
       <div class="section-grid">
         <section class="ed-section about" aria-labelledby="sec-about">
           <h2 id="sec-about" class="ed-label">About</h2>
-          <div id="figure-stage" class="figure-stage" role="group" aria-label="Miniature computer" hidden></div>
           <div class="ed-body">
+            <div id="figure-stage" class="figure-stage" role="group" aria-label="Miniature computer" hidden></div>
             <p class="ed-prose">
               I grew up in Rourkela and I’m finishing my computer science degree at Parul University in Vadodara.
             </p>
@@ -140,9 +140,9 @@
         <section
           id="projects"
           class="ed-section"
-          aria-labelledby="sec-software"
+          aria-labelledby="sec-works"
         >
-          <h2 id="sec-software" class="ed-label">Software</h2>
+          <h2 id="sec-works" class="ed-label">Works</h2>
           <div class="ed-body">
             <ul class="ed-list">
               <li class="ed-item">
@@ -190,7 +190,7 @@
             <details class="more-projects">
               <summary class="more-projects-summary">
                 <span>
-                  <span class="ed-item-title">More software</span>
+                  <span class="ed-item-title">More works</span>
                 </span>
                 <span class="more-projects-caret" aria-hidden="true">+5</span>
               </summary>
@@ -246,7 +246,7 @@
         >
           <h2 id="sec-elsewhere" class="ed-label">Elsewhere</h2>
           <div class="ed-body">
-            <ul class="ed-list">
+            <ul class="ed-list elsewhere-links">
               <li class="ed-item">
                 <a class="ed-item-main" href="https://github.com/0atxl" target="_blank" rel="noopener noreferrer">
                   <span class="ed-item-title">GitHub</span><span class="ed-item-desc">@0atxl</span>
@@ -350,7 +350,13 @@
           return getStoredScheme() || (osDarkQuery.matches ? 'dark' : 'light');
         }
 
+        let themeTimer;
         function syncThemeDom(scheme = resolvedScheme(), stored = getStoredScheme()) {
+          if (document.body.classList.contains('dark-mode') !== (scheme === 'dark')) {
+            document.documentElement.classList.add('portfolio-theme-change');
+            clearTimeout(themeTimer);
+            themeTimer = setTimeout(() => document.documentElement.classList.remove('portfolio-theme-change'), 240);
+          }
           if (meta) meta.content = stored || 'light dark';
           document.body.classList.toggle('dark-mode', scheme === 'dark');
           if (toggleLabel) {
@@ -385,21 +391,15 @@
           }
         }
 
-        let themeTimer;
         function toggleTheme() {
           const target = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
-          document.documentElement.classList.add('portfolio-theme-change');
-          clearTimeout(themeTimer);
-          themeTimer=setTimeout(()=>document.documentElement.classList.remove('portfolio-theme-change'),240);
-          {
-            const followsSystem = target === (osDarkQuery.matches ? 'dark' : 'light');
-            try {
-              localStorage.removeItem('theme');
-              if (followsSystem) localStorage.removeItem('color-scheme');
-              else localStorage.setItem('color-scheme', target);
-            } catch {}
-            syncThemeDom(target, followsSystem ? null : target);
-          }
+          const followsSystem = target === (osDarkQuery.matches ? 'dark' : 'light');
+          try {
+            localStorage.removeItem('theme');
+            if (followsSystem) localStorage.removeItem('color-scheme');
+            else localStorage.setItem('color-scheme', target);
+          } catch {}
+          syncThemeDom(target, followsSystem ? null : target);
         }
 
         window.runPortfolioTransition = runPortfolioTransition;

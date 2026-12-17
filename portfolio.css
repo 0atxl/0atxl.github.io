@@ -16,7 +16,10 @@
   --rule: light-dark(#dededb, #383836);
   --focus-ring: #4280ed;
   --font-sans: Geist, 'Helvetica Neue', Arial, sans-serif;
-  --page-max: 602px;
+  --page-max: 592px;
+  --section-gap: 32px;
+  --label-width: 96px;
+  --row-padding: 3px;
 }
 
 :root:has(meta[name='color-scheme'][content='light']) {
@@ -91,7 +94,7 @@ button {
 }
 
 .site-head {
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 .site-name,
 .ed-label {
@@ -157,33 +160,36 @@ button {
 }
 
 .section-grid {
-  margin-top: 29px;
+  margin-top: var(--section-gap);
   display: grid;
-  gap: 24px;
+  gap: var(--section-gap);
 }
 .ed-section {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
 }
 .ed-label {
   color: var(--dim);
-  padding-block: 3px;
+  padding-block: var(--row-padding);
 }
-.about {
-  grid-template-columns: 96px minmax(0, 1fr) 148px;
+.about .ed-body {
+  display: flow-root;
+  padding-top: 2px;
 }
 .ed-prose {
   margin: 0;
-  padding: 3px 0;
+  line-height: 1.375rem;
   text-wrap: pretty;
 }
+.ed-prose + .ed-prose {
+  margin-top: 10px;
+}
 .figure-stage {
-  grid-column: 3;
-  grid-row: 1;
+  float: right;
+  margin: 4px 0 8px 16px;
   color: color-mix(in srgb, var(--ink) 87%, var(--bg));
   touch-action: pan-y;
-  align-self: center;
-  width: 100%;
+  width: 148px;
   aspect-ratio: 166/138;
 }
 .figure-stage svg {
@@ -201,8 +207,18 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 10px;
-  padding: 3px 0;
+  gap: 16px;
+  padding: var(--row-padding) 0;
+}
+#projects .ed-list {
+  display: grid;
+  row-gap: 4px;
+}
+#projects .more-projects-summary {
+  margin-top: 8px;
+}
+#projects .more-projects-list {
+  margin-top: 4px;
 }
 .ed-item-main,
 .ed-item-repo {
@@ -278,10 +294,17 @@ button {
   border-left: 1px solid var(--dim);
   border-bottom: 1px solid var(--dim);
 }
+.elsewhere-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+  overflow-wrap: anywhere;
+}
+
 .site-footer {
-  margin-top: 30px;
+  margin-top: 36px;
   border-top: 1px solid var(--rule);
-  padding-top: 12px;
+  padding-top: 16px;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
@@ -292,22 +315,15 @@ button {
     grid-template-columns: 1fr;
     row-gap: 6px;
   }
-  .about {
-    display: flow-root;
+  #projects .ed-list {
+    row-gap: 6px;
   }
-  .about .ed-label {
-    margin-bottom: 7px;
+  #projects .ed-item-desc {
+    margin-top: 2px;
   }
   .about .figure-stage {
-    width: clamp(96px, 30vw, 122px);
-    float: right;
-    margin: 0 -5px 6px 12px;
-  }
-  .about .ed-body {
-    display: contents;
-  }
-  .ed-prose {
-    padding: 3px 0;
+    width: clamp(96px, 30cqi, 122px);
+    margin: 2px 0 6px 12px;
   }
   .ed-item {
     position: relative;
@@ -346,9 +362,13 @@ button {
 @media (prefers-reduced-motion: no-preference) {
   html.portfolio-theme-change,
   html.portfolio-theme-change body,
-  html.portfolio-theme-change #maincontent * {
-    transition-property: color, background-color, border-color, fill, stroke;
+  html.portfolio-theme-change :is(#maincontent, #portfolio-chat),
+  html.portfolio-theme-change :is(#maincontent, #portfolio-chat) *,
+  html.portfolio-theme-change #portfolio-chat ::placeholder {
+    transition-property: color, background-color, border-color, fill, stroke, box-shadow;
     transition-duration: 200ms;
+    transition-timing-function: ease;
+    transition-delay: 0s;
   }
 }
 
@@ -361,6 +381,7 @@ button {
 @media (max-width: 580px) {
   #maincontent {
     padding-top: 36px;
+    padding-inline: 20px;
   }
 }
 
